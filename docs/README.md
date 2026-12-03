@@ -16,10 +16,13 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 
 ### Producto
 - [Alcance y backlog del módulo de deudas](product/debt-module-scope.md)
+- [Alcance de MVP-01: registro y consulta de deudas](product/debt-mvp-01-scope.md)
 
 ### Requisitos
-- [Especificación funcional del módulo de deudas](specs/debt-management.md)
+- [Especificación funcional general del módulo de deudas](specs/debt-management.md)
 - [Catálogo de escenarios de deudas y pagos](specs/debt-scenarios.md)
+- [Especificación funcional de MVP-01](specs/debt-mvp-01.md)
+- [Criterios de aceptación de MVP-01](specs/debt-mvp-01-acceptance.md)
 
 ### Arquitectura
 - [Diseño conceptual del dominio de deudas](architecture/debt-domain-design.md)
@@ -27,6 +30,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 
 ### Decisiones
 - [ADR-0003: alcance y principios del módulo de deudas](decisions/0003-debt-module-scope.md)
+- [ADR-0004: alcance de registro y consulta de deudas — MVP-01](decisions/0004-debt-mvp-01.md)
 
 ### Planificación
 - [Roadmap de implementación del módulo de deudas](planning/debt-module-roadmap.md)
@@ -42,4 +46,4 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 
 ## Estado de esta entrega
 
-Esta documentación consolida decisiones conversadas y aprobadas sobre el módulo de deudas y propone una priorización para el MVP. Las prioridades de implementación son una recomendación que el responsable de producto debe validar. No modifica el código ni afirma que las funcionalidades estén implementadas.
+MVP-01 tiene alcance funcional y criterios de aceptación aprobados. Esta entrega solo versiona documentación; no modifica código, modelos, migraciones ni configuración y no afirma que la funcionalidad esté implementada.
