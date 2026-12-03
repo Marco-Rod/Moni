@@ -4,24 +4,29 @@ Estado: propuesta de secuencia; no es compromiso de fechas ni autorización de i
 
 ## Etapa 0 — Validación de dominio y contratos
 
-- Revisar esta documentación con el responsable de producto.
-- Confirmar prioridades P0/P1/P2/P3.
-- Revisar entidades y reglas con el modelo actual de cuentas, movimientos y tarjetas.
-- Resolver decisiones pendientes: fuente de verdad del saldo, política de correcciones, redondeo y distribución.
-- Definir invariantes y casos de prueba.
+- Revisar documentación general del módulo.
+- Validar el diseño técnico contra cuentas, movimientos y tarjetas.
+- Resolver decisiones pendientes para pagos: fuente de verdad del saldo, política de correcciones, redondeo y distribución.
+- Definir invariantes y casos de prueba para cada etapa.
 
-**Salida:** especificación aprobada y diseño técnico compatible con el modelo financiero global.
+**Salida:** especificación y diseño técnico aprobados antes de implementar cada capacidad.
 
-## Etapa 1 — Deudas básicas
+## Etapa 1 — MVP-01: registro y consulta de deudas
 
-- Alta, consulta y edición.
-- Tipos básicos de obligación.
-- Acreedor/persona, importe original, moneda y fechas.
-- Estado pendiente de iniciar, activa, vencida y liquidada.
-- Saldo actual y notas.
-- Deuda sin intereses o con condiciones simples.
+**Estado funcional: aprobado; documentación en revisión. Implementación: no iniciada.**
 
-**Criterio de salida:** registrar y consultar obligaciones sin documentos obligatorios, con saldos coherentes.
+- Registrar nuevas deudas propias pendientes con saldo mayor que cero.
+- Solo MXN; acreedor obligatorio mediante catálogo fijo de instituciones que operan en México u opción «Otros».
+- Saldo pendiente obligatorio; demás datos opcionales.
+- Consultar, buscar, filtrar y ordenar deudas.
+- Mostrar total general o total de resultados filtrados.
+- Estados temporales automáticos: activa y vencida.
+- Editar datos, incluido acreedor y saldo; eliminar con confirmación.
+- No incluye pagos, cálculo de intereses, deudas liquidadas ni préstamos otorgados.
+
+**Documentos:** [alcance](../product/debt-mvp-01-scope.md), [especificación](../specs/debt-mvp-01.md), [criterios de aceptación](../specs/debt-mvp-01-acceptance.md), [ADR-0004](../decisions/0004-debt-mvp-01.md).
+
+**Criterio de salida:** todos los criterios de aceptación de MVP-01 pasan; migraciones y pruebas están revisadas; la entrega recibe aprobación del responsable de producto.
 
 ## Etapa 2 — Pagos y consistencia
 
@@ -33,6 +38,7 @@ Estado: propuesta de secuencia; no es compromiso de fechas ni autorización de i
 - Corrección/eliminación y corrección de fecha.
 - Distribución manual cuando se conozca.
 - Integración transaccional con cuentas/movimientos.
+- Trazabilidad de cambios de saldo y pagos.
 
 **Criterio de salida:** los escenarios de pago y corrección no producen saldos ni movimientos duplicados.
 
@@ -75,7 +81,8 @@ Orden sugerido sujeto a valor y dependencias:
 4. Simulaciones avalancha/bola de nieve.
 5. Documentos y comprobantes por deuda/abono (prioridad baja explícita).
 6. Participantes múltiples, codeudores y garantías (prioridad baja).
-7. Seguros, cobranza, buró, disputas, cesiones y otras funciones especializadas.
+7. Administración independiente de catálogos/configuraciones mediante permisos o herramienta administrativa, si se justifica.
+8. Seguros, cobranza, buró, disputas, cesiones y otras funciones especializadas.
 
 ## Requisitos transversales para cada etapa
 
