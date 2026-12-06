@@ -87,9 +87,7 @@ class Transaction(Base, IdMixin, TimestampMixin):
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id"))
-    obligation_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("recurring_obligations.id")
-    )
+    obligation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("recurring_obligations.id"))
     kind: Mapped[FlowKind] = mapped_column(_enum(FlowKind))
     nature: Mapped[Nature] = mapped_column(_enum(Nature), default=Nature.VARIABLE)
     amount: Mapped[Decimal] = mapped_column(MONEY)
