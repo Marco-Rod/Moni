@@ -6,27 +6,28 @@ Leyenda:
 - **MVP recomendado**: escenario que debe cubrir el núcleo.
 - **Posterior**: aprobado como comportamiento futuro o útil después del núcleo.
 - **Especializado**: pospuesto por complejidad o baja frecuencia.
+- La clasificación «MVP recomendado» representa una recomendación para el desarrollo general del módulo, no una autorización de inclusión en MVP-01. El alcance vigente de MVP-01 está definido exclusivamente por los documentos de alcance y aceptación correspondientes.
 
 ## A. Alta, estado y condiciones
 
-1. **Deuda recién adquirida, aún sin primer pago** — MVP recomendado. Registrar importe, fecha de adquisición y primer vencimiento si se conoce; estado pendiente de iniciar pagos.
-2. **Deuda con pagos activos** — MVP recomendado. Mostrar saldo, calendario y pagos confirmados.
+1. **Deuda recién adquirida, aún sin primer pago** — MVP recomendado. Registrar importe, fecha de adquisición y primer vencimiento si se conoce; el estado se deriva del saldo y vencimiento conforme a MVP-01.
+2. **Deuda con pagos activos** — Posterior. Mostrar saldo, calendario y pagos confirmados.
 3. **Deuda sin intereses** — MVP recomendado. No crear intereses implícitos.
 4. **Tasa fija, variable o temporal** — Posterior/P1. Guardar condiciones, vigencia y base de cálculo; no asumir datos faltantes.
 5. **Saldo desconocido o aproximado** — Posterior/P1. Registrar valor estimado, fecha, fuente y distinguirlo de saldo confirmado.
 6. **Deuda vencida** — MVP recomendado. Marcar vencimiento y mostrar aviso; no inventar recargos.
-7. **Deuda liquidada** — MVP recomendado. Separar de activas, conservar historial y permitir reactivación por ajuste confirmado.
+7. **Deuda liquidada** — Posterior. Separar de activas, conservar historial y permitir reactivación por ajuste confirmado.
 8. **Deuda inactiva o que el acreedor dejó de reclamar** — Especializado. No confundir falta de reclamación con condonación o extinción.
 9. **Acuerdo verbal o sin documentos formales** — MVP recomendado. Notas y condiciones bastan; no exigir contrato.
 10. **Deuda en moneda extranjera** — Posterior. Conservar principal, saldo, pagos e intereses en moneda original; mostrar equivalente MXN y cotización/fecha.
 
 ## B. Préstamos recibidos y otorgados
 
-11. **Préstamo personal recibido de familiar o conocido** — MVP recomendado básico. Identificar prestamista, capital, fechas, condiciones y abonos; separar de créditos institucionales.
-12. **Préstamo institucional recibido** — MVP recomendado básico. Reutilizar el núcleo de deuda.
+11. **Préstamo personal recibido de familiar o conocido** — MVP recomendado básico. Identificar al acreedor y registrar el saldo pendiente, con fechas y condiciones disponibles. Registro básico en MVP-01; abonos y gestión de pagos quedan fuera de MVP-01.
+12. **Préstamo institucional recibido** — MVP recomendado básico. Identificar al acreedor institucional y registrar el saldo pendiente, con fechas y condiciones disponibles. Registro básico en MVP-01; abonos y gestión de pagos quedan fuera de MVP-01.
 13. **Préstamo otorgado a otra persona** — P1. Registrar como préstamo por cobrar, no como gasto; capital recuperado no es ingreso.
 14. **Préstamo otorgado con o sin intereses** — Posterior/P1. Intereses solo cuando se pacten y calculen con datos suficientes.
-15. **Préstamo recibido con o sin intereses** — MVP/P1 según complejidad. Permitir ambos; ajustes manuales.
+15. **Préstamo recibido con o sin intereses** — Posterior. MVP-01 permite registrar el saldo pendiente informado, sin calcular, acumular ni administrar intereses.
 16. **Préstamo otorgado en varias entregas** — Posterior. Entregas individuales o agrupadas en acuerdo; distinguir acordado, entregado y pendiente de entregar.
 17. **Préstamo recibido en varias exhibiciones** — Posterior. Distinguir acordado, recibido y pendiente de recibir; solo lo recibido incrementa cuenta y obligación.
 18. **Préstamo otorgado incobrable o perdonado** — Posterior. Registrar pérdida patrimonial, motivo y posible recuperación posterior.
@@ -36,21 +37,21 @@ Leyenda:
 
 ## C. Pagos y correcciones
 
-22. **Pago total** — MVP recomendado. Liquidar saldo al confirmar el pago correcto.
-23. **Abono parcial** — MVP recomendado. Reducir saldo por importe aplicado.
-24. **Pago variable o extraordinario** — MVP recomendado. Aceptar importes diferentes a la cuota prevista.
-25. **Pago anticipado** — MVP recomendado básico. Registrar antes del vencimiento; la aplicación a capital o mensualidades depende de condiciones.
-26. **Pago insuficiente** — MVP recomendado. Registrar lo pagado y dejar saldo pendiente; cargos solo si se conocen.
-27. **Varios abonos el mismo día** — MVP/P1. Permitir registros separados o agrupación diaria.
-28. **Pago en efectivo** — MVP recomendado. Registrar sin exigir cuenta de efectivo.
-29. **Pago desde una cuenta identificada** — MVP recomendado. Vincular cuenta de origen opcionalmente.
-30. **Pago histórico sin conocer cuenta de origen** — MVP recomendado. Permitir registro sin cuenta.
-31. **Pago domiciliado o automático aún no confirmado** — MVP recomendado. No registrar por fecha prevista; el usuario confirma que ocurrió.
-32. **Pago con importe diferente al esperado** — MVP recomendado. Mostrar diferencia y motivo (parcial, recargo, descuento, error u otro) antes de confirmar.
-33. **Pago rechazado, devuelto o cancelado** — MVP recomendado. Permitir corregir o eliminar el pago y recalcular saldo.
-34. **Fecha del pago incorrecta** — MVP/P1. Permitir editar fecha o eliminar y volver a registrar; conservar rastro de modificación.
-35. **Pago agrupado o separado** — MVP/P1. El usuario decide si varios abonos del mismo día se conservan por separado o se agrupan.
-36. **Descuento por pago anticipado** — MVP básico. Registrar importe realmente pagado y ajustar saldo; no administrar ofertas y vigencias en la primera versión.
+22. **Pago total** — Posterior. Liquidar saldo al confirmar el pago correcto.
+23. **Abono parcial** — Posterior. Reducir saldo por importe aplicado.
+24. **Pago variable o extraordinario** — Posterior. Aceptar importes diferentes a la cuota prevista.
+25. **Pago anticipado** — Posterior. Registrar antes del vencimiento; la aplicación a capital o mensualidades depende de condiciones.
+26. **Pago insuficiente** — Posterior. Registrar lo pagado y dejar saldo pendiente; cargos solo si se conocen.
+27. **Varios abonos el mismo día** — Posterior. Permitir registros separados o agrupación diaria.
+28. **Pago en efectivo** — Posterior. Registrar sin exigir cuenta de efectivo.
+29. **Pago desde una cuenta identificada** — Posterior. Vincular cuenta de origen opcionalmente.
+30. **Pago histórico sin conocer cuenta de origen** — Posterior. Permitir registro sin cuenta.
+31. **Pago domiciliado o automático aún no confirmado** — Posterior. No registrar por fecha prevista; el usuario confirma que ocurrió.
+32. **Pago con importe diferente al esperado** — Posterior. Mostrar diferencia y motivo (parcial, recargo, descuento, error u otro) antes de confirmar.
+33. **Pago rechazado, devuelto o cancelado** — Posterior. Permitir corregir o eliminar el pago y recalcular saldo.
+34. **Fecha del pago incorrecta** — Posterior. Permitir editar fecha o eliminar y volver a registrar; conservar rastro de modificación.
+35. **Pago agrupado o separado** — Posterior. El usuario decide si varios abonos del mismo día se conservan por separado o se agrupan.
+36. **Descuento por pago anticipado** — Posterior. Registrar importe realmente pagado y ajustar saldo; no administrar ofertas y vigencias en la primera versión.
 37. **Pago por tercero desde cuenta propia** — Posterior. Registrar quién pagó y cuenta usada.
 38. **Tercero paga directamente al acreedor** — Posterior. Registrar quién pagó sin afectar cuenta propia.
 39. **Terceros aportan dinero para deuda compartida** — Especializado. Clasificar según naturaleza como recuperación, aportación u otro concepto; evitar ingreso automático.

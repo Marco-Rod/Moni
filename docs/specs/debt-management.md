@@ -1,6 +1,8 @@
 # Especificación funcional: gestión de deudas
 
-- Estado: consolidación de decisiones aprobadas; criterios de MVP propuestos para revisión.
+- Estado: referencia funcional general del módulo; contiene capacidades aprobadas para etapas futuras y propuestas pendientes de priorización. No es una especificación de implementación del MVP-01.
+- Este documento describe el dominio funcional general y conserva requisitos aprobados o propuestos para distintas etapas del módulo de deudas. No constituye autorización para implementar todas las capacidades descritas. Para MVP-01, el alcance vigente y vinculante es `debt-mvp-01-scope.md`, complementado por `debt-mvp-01.md`, `debt-mvp-01-acceptance.md` y ADR-0004. En caso de conflicto de alcance, prevalecen esos documentos.
+
 - Idioma: español de México.
 - Moneda principal del producto: MXN; las deudas pueden conservar moneda original.
 - Alcance: gestión personal de obligaciones, préstamos recibidos y préstamos otorgados.

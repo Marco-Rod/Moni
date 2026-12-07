@@ -9,6 +9,8 @@
 
 Moni debe permitir entender las obligaciones financieras y el dinero por cobrar sin convertir el MVP en un sistema de administración de crédito, cobranza o gestión legal. Durante la definición se exploraron numerosos casos normales y excepcionales. Se necesita conservarlos para futuras versiones, pero priorizar el valor real para el MVP.
 
+**Relación con ADR-0004:** este ADR conserva las decisiones generales de producto y el alcance futuro del módulo. ADR-0004 define y restringe el alcance de MVP-01. Cuando una capacidad descrita aquí no esté incluida en MVP-01, debe considerarse futura o pospuesta y no puede implementarse como parte de esa entrega sin una nueva aprobación.
+
 ## Decisiones aprobadas
 
 1. Cada deuda muestra su estado actual y conserva línea de tiempo de pagos, intereses, cambios de condiciones, acuerdos, acreedores, documentos y modificaciones.

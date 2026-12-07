@@ -31,9 +31,24 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 ### Decisiones
 - [ADR-0003: alcance y principios del módulo de deudas](decisions/0003-debt-module-scope.md)
 - [ADR-0004: alcance de registro y consulta de deudas — MVP-01](decisions/0004-debt-mvp-01.md)
+- [ADR-0005: stack del frontend](decisions/0005-frontend-stack.md)
 
 ### Planificación
 - [Roadmap de implementación del módulo de deudas](planning/debt-module-roadmap.md)
+
+
+## Precedencia documental de MVP-01
+
+Para implementar o validar MVP-01, prevalecen los siguientes documentos:
+
+1. `decisions/0004-debt-mvp-01.md`: decisión aprobada de alcance.
+2. `product/debt-mvp-01-scope.md`: alcance funcional de la entrega.
+3. `specs/debt-mvp-01.md`: requisitos funcionales.
+4. `specs/debt-mvp-01-acceptance.md`: criterios de aceptación.
+
+El backlog, la especificación general, los escenarios y los documentos de arquitectura describen el módulo en su conjunto y sus posibles extensiones. No autorizan por sí mismos funcionalidades excluidas de MVP-01.
+
+Si existe una contradicción, no debe resolverse ampliando el alcance por inferencia. Se debe detener la implementación del punto afectado y solicitar una decisión explícita del responsable de producto.
 
 ## Cómo mantener estos documentos
 
