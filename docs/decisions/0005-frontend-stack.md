@@ -1,4 +1,4 @@
-# 0003. Stack de frontend
+# ADR-0005: stack de frontend
 
 - Fecha: 2026-11-23
 - Estado: aceptada

@@ -21,7 +21,7 @@ Moni es una aplicación personal de finanzas con un asistente de IA local. El pu
 - BD: PostgreSQL 16 + pgvector
 - IA: Ollama (chat `qwen2.5:7b`, embeddings `bge-m3`, configurables por `.env`)
 - Infra: Docker Compose
-- Frontend: React 18 + TypeScript + Vite + Tailwind 4 + TanStack Query (ADR 0003)
+- Frontend: React 18 + TypeScript + Vite + Tailwind 4 + TanStack Query (ADR 0005)
 
 ## Stack y estado
 Consulta los archivos actuales del repositorio y los documentos de arquitectura antes de afirmar qué está implementado. No supongas que una tecnología o funcionalidad está lista porque aparece en una conversación, una rama o un plan. Mantén README, roadmap y documentación técnica sincronizados cuando una decisión de stack sea aprobada.

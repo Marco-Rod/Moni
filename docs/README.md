@@ -31,6 +31,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 ### Decisiones
 - [ADR-0003: alcance y principios del módulo de deudas](decisions/0003-debt-module-scope.md)
 - [ADR-0004: alcance de registro y consulta de deudas — MVP-01](decisions/0004-debt-mvp-01.md)
+- [ADR-0005: stack del frontend](decisions/0005-frontend-stack.md)
 
 ### Planificación
 - [Roadmap de implementación del módulo de deudas](planning/debt-module-roadmap.md)
