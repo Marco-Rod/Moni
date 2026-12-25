@@ -43,16 +43,9 @@ class Nature(enum.StrEnum):
     EXTRA = "extra"
 
 
-class CreditorType(enum.StrEnum):
+class InstitutionKind(enum.StrEnum):
     BANK = "bank"
     FINANCIAL = "financial"
-    PERSON = "person"
-    OTHER = "other"
-
-
-class DebtStatus(enum.StrEnum):
-    ACTIVE = "active"
-    PAID = "paid"
 
 
 class User(Base, IdMixin, TimestampMixin):
@@ -102,23 +95,40 @@ class Transaction(Base, IdMixin, TimestampMixin):
     description: Mapped[str | None] = mapped_column(Text)
 
 
+class CreditorInstitution(Base, IdMixin, TimestampMixin):
+    """Catálogo fijo de instituciones. No contiene datos del usuario ni acreedores de «Otros»."""
+
+    __tablename__ = "creditor_institutions"
+
+    key: Mapped[str] = mapped_column(String(50), unique=True)
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[InstitutionKind] = mapped_column(_enum(InstitutionKind))
+
+
 class Debt(Base, IdMixin, TimestampMixin):
+    """Deuda propia pendiente. El estado (activa/vencida) se calcula; no se guarda."""
+
     __tablename__ = "debts"
     __table_args__ = (
-        CheckConstraint("current_balance >= 0", name="balance_non_negative"),
+        CheckConstraint("current_balance > 0", name="balance_positive"),
         CheckConstraint("original_amount > 0", name="original_positive"),
+        CheckConstraint("num_nonnulls(institution_id, custom_creditor) = 1", name="one_creditor"),
+        CheckConstraint(r"custom_creditor ~ '\S'", name="custom_creditor_not_blank"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    creditor: Mapped[str] = mapped_column(String(120))
-    creditor_type: Mapped[CreditorType] = mapped_column(_enum(CreditorType))
-    original_amount: Mapped[Decimal] = mapped_column(MONEY)
+    institution_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("creditor_institutions.id"), index=True
+    )
+    custom_creditor: Mapped[str | None] = mapped_column(String(120))
     current_balance: Mapped[Decimal] = mapped_column(MONEY)
     currency: Mapped[str] = mapped_column(String(3), default="MXN")
-    annual_rate_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
-    minimum_payment: Mapped[Decimal | None] = mapped_column(MONEY)
+    name: Mapped[str | None] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text)
+    original_amount: Mapped[Decimal | None] = mapped_column(MONEY)
+    acquired_on: Mapped[date | None] = mapped_column(Date)
     due_date: Mapped[date | None] = mapped_column(Date)
-    status: Mapped[DebtStatus] = mapped_column(_enum(DebtStatus), default=DebtStatus.ACTIVE)
+    annual_rate_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
     notes: Mapped[str | None] = mapped_column(Text)
 
 
