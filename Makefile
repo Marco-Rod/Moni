@@ -1,4 +1,4 @@
-.PHONY: help up down logs build test test-unit test-integration test-migrations lint fmt typecheck front-check check check-full migrate migration psql pull-models \
+.PHONY: help up down logs build test test-unit test-integration test-migrations lint fmt typecheck front-check check check-full migrate migration backup restore psql pull-models \
 	test-db-check test-db-up test-db-init test-db-prepare test-db-status test-db-down test-db-reset
 
 # Las validaciones rápidas no levantan PostgreSQL. Con LOCAL=1 tampoco usan Docker:
@@ -61,6 +61,12 @@ migrate:         ## Aplica migraciones
 
 migration:       ## Genera migración: make migration m="descripcion"
 	docker compose run --rm api alembic revision --autogenerate -m "$(m)"
+
+backup:          ## Copia tus datos en backups/, solo en este equipo
+	@infra/db/backup.sh
+
+restore:         ## DESTRUCTIVO: reemplaza tus datos por una copia (FILE=backups/... CONFIRM=moni)
+	@CONFIRM="$(CONFIRM)" infra/db/restore.sh "$(FILE)"
 
 psql:            ## Consola de Postgres
 	docker compose exec db psql -U $${POSTGRES_USER:-finanzas} -d $${POSTGRES_DB:-finanzas}

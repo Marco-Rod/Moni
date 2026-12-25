@@ -36,9 +36,22 @@ make logs     # ver qué hace la API
 
 Después de traer cambios con `git pull`:
 ```bash
+make backup                       # por si algo sale mal
 docker compose up -d --build -V   # -V renueva las dependencias de la web
 make migrate
 ```
+
+### Respaldar tus datos
+Tus datos viven en un volumen de Docker. `docker compose down -v` lo borra.
+
+```bash
+make backup                                              # crea backups/moni-<fecha>.dump
+make restore FILE=backups/moni-<fecha>.dump CONFIRM=moni  # reemplaza los datos actuales
+```
+
+- `restore` guarda antes una copia de lo que tienes. Si algo falla, tus datos no cambian.
+- Las copias no van cifradas ni salen de tu equipo. Guarda alguna en otro disco: si el equipo falla, se pierden con él.
+- No se borran solas; elimina las que ya no necesites.
 
 ## Pruebas
 | Comando | Cuándo |
