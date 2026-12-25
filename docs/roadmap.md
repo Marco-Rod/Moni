@@ -10,7 +10,7 @@ Cada fase se desglosa en issues pequeños. Marcar al cerrar.
 - [ ] **Fase 5: Extras** — importación CSV, recomendaciones proactivas, historial de chat
 
 ## Decisiones pendientes
-- Autenticación (hoy un solo usuario)
+- Autenticación (hoy un solo usuario local, sin contraseña: ADR 0007)
 
 ## Decididas
 - Frontend: React + Vite + Tailwind + TanStack Query (ADR 0005)

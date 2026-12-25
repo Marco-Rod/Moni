@@ -4,7 +4,7 @@ Fuente de verdad: `backend/app/models/`. Este documento resume la intención.
 
 | Tabla | Propósito |
 |---|---|
-| users | Usuario y moneda base |
+| users | Usuario y moneda base. Hoy hay uno solo, el local (ADR-0007) |
 | categories | Categorías de ingreso/gasto por usuario |
 | transactions | Ingresos y gastos (`nature`: fixed/variable/extra) |
 | recurring_obligations | Pagos mensuales (luz, agua, internet…) con día de vencimiento |
