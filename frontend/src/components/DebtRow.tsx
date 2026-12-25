@@ -1,16 +1,20 @@
 import { type Debt, type DebtTone, dueText } from "../lib/debts";
 import { formatMoney } from "../lib/money";
+import { Button } from "./Button";
 import { Chevron } from "./Chevron";
+import { StatusTag } from "./StatusTag";
 import { TONE_COLOR } from "./tones";
 
 type Props = {
   debt: Debt;
   tone: DebtTone;
   onHighlight: (id: string | null) => void;
-  onEdit: (debt: Debt) => void;
+  onOpen: (debt: Debt) => void;
+  onPay: (debt: Debt) => void;
 };
 
-export function DebtRow({ debt, tone, onHighlight, onEdit }: Props) {
+export function DebtRow({ debt, tone, onHighlight, onOpen, onPay }: Props) {
+  const who = debt.name ? `${debt.creditor}, ${debt.name}` : debt.creditor;
   return (
     <li
       onMouseEnter={() => onHighlight(debt.id)}
@@ -24,28 +28,35 @@ export function DebtRow({ debt, tone, onHighlight, onEdit }: Props) {
             {/* El botón ocupa toda la fila, sin encerrar el resto del texto. */}
             <button
               type="button"
-              aria-label={`Editar deuda con ${debt.creditor}${debt.name ? `, ${debt.name}` : ""}`}
-              onClick={() => onEdit(debt)}
+              aria-label={`Ver deuda con ${who}`}
+              onClick={() => onOpen(debt)}
               className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-texto"
             >
               {debt.creditor}
             </button>
-            {debt.status === "overdue" && (
-              <span className="ml-2 inline-block whitespace-nowrap rounded-[3px] bg-vencida px-1.5 py-0.5 align-[1px] text-sm leading-tight tracking-normal text-fondo">
-                Vencida
-              </span>
-            )}
+            <StatusTag debt={debt} className="ml-2" />
           </p>
           {debt.name && <p className="text-sm text-tenue wrap-anywhere">{debt.name}</p>}
         </div>
-        <div className="ml-auto min-w-0 text-right wrap-anywhere">
+        <div className="min-w-0 wrap-anywhere max-sm:w-full sm:ml-auto sm:text-right">
           <p className="text-lg font-semibold tracking-[-0.015em]">
             {formatMoney(debt.current_balance)}
           </p>
           <p className="text-sm text-tenue">{dueText(debt)}</p>
         </div>
       </div>
-      <Chevron className="-rotate-90 self-center text-tenue" />
+      {debt.status === "settled" ? (
+        <Chevron className="-rotate-90 self-center text-tenue" />
+      ) : (
+        // Por encima del botón que ocupa toda la fila.
+        <Button
+          aria-label={`Abonar a ${who}`}
+          onClick={() => onPay(debt)}
+          className="relative self-center px-[14px]! text-[0.9375rem]!"
+        >
+          Abonar
+        </Button>
+      )}
     </li>
   );
 }

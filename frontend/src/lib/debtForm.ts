@@ -80,7 +80,7 @@ export function changes(debt: Debt, form: DebtForm, tried: string[] = []): Body 
   return body;
 }
 
-const DECIMAL = /^-?\d+(\.\d+)?$/;
+export const DECIMAL = /^-?\d+(\.\d+)?$/;
 
 /** Lo que falta o no se entiende. Las demás reglas las aplica la API. */
 export function findErrors(form: DebtForm): Errors {
@@ -109,7 +109,7 @@ export function findErrors(form: DebtForm): Errors {
  * Quita `$` al inicio y comas de miles. Lo que podría leerse de dos formas, como «1,5», «0,500» o
  * «1 5», se deja igual para que se rechace en vez de adivinar.
  */
-function cleanMoney(text: string): string {
+export function cleanMoney(text: string): string {
   const clean = text.trim().replace(/^\$\s*/, "");
   return /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(clean) ? clean.replaceAll(",", "") : clean;
 }

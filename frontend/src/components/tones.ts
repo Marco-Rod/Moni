@@ -5,10 +5,11 @@ export const TONE_COLOR: Record<DebtTone, string> = {
   financial: "bg-financiera",
   other: "bg-otro",
   overdue: "bg-vencida",
+  settled: "bg-sin-tipo",
   unknown: "bg-sin-tipo",
 };
 
-export const TONE_LABEL: Record<Exclude<DebtTone, "unknown">, string> = {
+export const TONE_LABEL: Record<Exclude<DebtTone, "settled" | "unknown">, string> = {
   bank: "Bancos",
   financial: "Financieras",
   other: "Otros",

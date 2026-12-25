@@ -8,7 +8,13 @@ export const SORTS = {
   due_date_desc: "Vence después",
 } as const;
 
-export const STATUSES = { "": "Todas", active: "Activas", overdue: "Vencidas" } as const;
+/** «Todas» son las que tienen saldo; las liquidadas se consultan aparte. */
+export const STATUSES = {
+  "": "Todas",
+  active: "Activas",
+  overdue: "Vencidas",
+  settled: "Liquidadas",
+} as const;
 
 export type Filters = {
   search: string;

@@ -43,7 +43,7 @@ export function useDeleteDebt(id: string) {
         // Si ya no existe, el resultado es el que se pidió.
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       }),
-    onSettled: useRefreshDebts(),
+    onSettled: useRefreshDebts(id),
   });
 }
 
@@ -52,15 +52,18 @@ const MAX_WAIT = 3000;
 /**
  * Espera a que la lista y el total estén al día. También se usa si algo falló, porque el cambio
  * pudo guardarse aunque no llegara la respuesta. Las consultas que no están a la vista se
- * descartan, para que no reaparezcan con totales viejos.
+ * descartan, para que no reaparezcan con totales viejos. `deleted` ya no se puede consultar.
  */
-function useRefreshDebts() {
+export function useRefreshDebts(deleted?: string) {
   const client = useQueryClient();
   return () => {
     client.removeQueries({ queryKey: ["debts"], type: "inactive" });
     // El cambio ya está hecho: si la lista tarda, se sigue y la pantalla la marca como pendiente.
     return Promise.race([
-      client.invalidateQueries({ queryKey: ["debts"] }),
+      client.invalidateQueries({
+        queryKey: ["debts"],
+        predicate: ({ queryKey }) => !deleted || queryKey[2] !== deleted,
+      }),
       new Promise<void>((resolve) => setTimeout(resolve, MAX_WAIT)),
     ]);
   };
