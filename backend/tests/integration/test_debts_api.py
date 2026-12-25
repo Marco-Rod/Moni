@@ -40,6 +40,7 @@ def test_crea_solo_con_acreedor_y_saldo(client: TestClient) -> None:
     debt = create(client)
     assert debt == {
         "id": debt["id"],
+        "status": "active",
         "creditor": "Mamá",
         "institution_id": None,
         "currency": "MXN",

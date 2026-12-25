@@ -19,6 +19,7 @@ MESSAGES = {
     "decimal_whole_digits": "La cantidad es demasiado grande.",
     "string_too_long": "Usa como máximo {max_length} caracteres.",
     "string_type": "Debe ser un texto.",
+    "enum": "Elige una opción válida.",
     "json_invalid": "El contenido no es JSON válido.",
 }
 

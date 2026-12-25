@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -5,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import User
+from app.services.dates import today_in_mexico
 from app.services.users import get_local_user
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -22,3 +24,5 @@ def get_current_user(db: DbSession) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+# Dependencia para que las pruebas fijen la fecha.
+Today = Annotated[date, Depends(today_in_mexico)]
