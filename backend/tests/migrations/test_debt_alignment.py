@@ -99,5 +99,7 @@ def test_no_se_puede_borrar_una_institucion_en_uso(
 ) -> None:
     command.upgrade(alembic_config, "head")
     before.commit()
+    rules = {k["name"]: k["options"] for k in inspect(before).get_foreign_keys("debts")}
+    assert rules["fk_debts_creditor_id_creditor_institutions"] == {"ondelete": "RESTRICT"}
     with pytest.raises(IntegrityError, match="fk_debts_creditor_id_creditor_institutions"):
         before.execute(delete(CreditorInstitution).where(CreditorInstitution.id == BANK))

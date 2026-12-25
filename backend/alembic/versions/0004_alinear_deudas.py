@@ -17,6 +17,8 @@ depends_on = None
 STOP_IF_DATA_WOULD_BE_LOST = """
 DO $$
 BEGIN
+  -- Sin este bloqueo, un pago sin confirmar pasaría inadvertido y se borraría con la tabla.
+  LOCK TABLE debts, debt_payments IN ACCESS EXCLUSIVE MODE;
   IF EXISTS (SELECT 1 FROM debt_payments) THEN
     RAISE EXCEPTION 'debt_payments tiene registros; respáldalos antes de migrar';
   END IF;
