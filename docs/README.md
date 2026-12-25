@@ -27,6 +27,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 ### Arquitectura
 - [Diseño conceptual del dominio de deudas](architecture/debt-domain-design.md)
 - [Extensibilidad y preparación para futuras capacidades](architecture/debt-extensibility.md)
+- [Catálogo de acreedores: fuentes y actualización](creditor-catalog.md)
 
 ### Desarrollo
 - [Entorno de pruebas](testing.md)

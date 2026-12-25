@@ -8,7 +8,7 @@ Fuente de verdad: `backend/app/models/`. Este documento resume la intención.
 | categories | Categorías de ingreso/gasto por usuario |
 | transactions | Ingresos y gastos (`nature`: fixed/variable/extra) |
 | recurring_obligations | Pagos mensuales (luz, agua, internet…) con día de vencimiento |
-| creditor_institutions | Catálogo fijo de bancos y financieras (ADR-0006). Aún sin datos |
+| creditor_institutions | Catálogo fijo de bancos y financieras ([fuentes](creditor-catalog.md), ADR-0006) |
 | debts | Deudas propias pendientes: acreedor del catálogo o escrito en «Otros», saldo mayor que cero y datos opcionales |
 | debt_payments | Abonos a deudas |
 | budgets | Límite mensual por categoría (`month` = día 1) |
