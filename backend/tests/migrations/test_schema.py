@@ -72,8 +72,7 @@ def test_acepta_deudas_validas(session: Session, fields: dict[str, object]) -> N
 @pytest.mark.parametrize(
     ("fields", "constraint"),
     [
-        ({"current_balance": Decimal("0")}, "balance_positive"),
-        ({"current_balance": Decimal("-1")}, "balance_positive"),
+        ({"current_balance": Decimal("-1")}, "balance_not_negative"),
         ({"original_amount": Decimal("0")}, "original_positive"),
         ({"custom_creditor_name": None}, "one_creditor"),
         ({"creditor_id": uuid.UUID(int=2)}, "one_creditor"),

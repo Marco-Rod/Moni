@@ -21,6 +21,7 @@ from app.services.text import normalize
 class DebtStatus(enum.StrEnum):
     ACTIVE = "active"
     OVERDUE = "overdue"
+    SETTLED = "settled"
 
 
 class DebtSort(enum.StrEnum):
@@ -53,6 +54,8 @@ class DebtList:
 
 
 def debt_status(debt: Debt, today: date) -> DebtStatus:
+    if debt.current_balance == 0:
+        return DebtStatus.SETTLED
     overdue = debt.due_date is not None and debt.due_date < today
     return DebtStatus.OVERDUE if overdue else DebtStatus.ACTIVE
 
@@ -82,7 +85,9 @@ def _matches(debt: Debt, query: DebtQuery, today: date) -> bool:
         normalize(debt.custom_creditor_name or "") != normalize(query.custom_creditor_name)
     ):
         return False
-    if query.status and debt_status(debt, today) != query.status:
+    status = debt_status(debt, today)
+    # Las liquidadas solo aparecen cuando se piden.
+    if status is not query.status and (query.status or status is DebtStatus.SETTLED):
         return False
     if query.search:
         text = normalize(query.search)
