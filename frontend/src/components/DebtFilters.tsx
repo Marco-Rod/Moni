@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 
 import { type Filters, SORTS, STATUSES } from "../lib/filters";
+import { Chevron } from "./Chevron";
 
 type Props = {
   filters: Filters;
@@ -81,13 +82,7 @@ function Select(props: {
           </option>
         ))}
       </select>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 10 7"
-        className="pointer-events-none absolute top-1/2 right-3.5 w-2.5 -translate-y-1/2 fill-none stroke-tenue stroke-[1.6]"
-      >
-        <path d="M1 1l4 4 4-4" />
-      </svg>
+      <Chevron className="absolute top-1/2 right-3.5 -translate-y-1/2 text-tenue" />
     </span>
   );
 }

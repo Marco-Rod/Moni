@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { Button } from "../components/Button";
+import { DebtEditor } from "../components/DebtEditor";
 import { DebtFilters } from "../components/DebtFilters";
 import { DebtRow } from "../components/DebtRow";
 import { DebtWall } from "../components/DebtWall";
@@ -11,16 +14,42 @@ import { creditorOptions, type Filters, NO_FILTERS, toParams } from "../lib/filt
 import { formatMoney } from "../lib/money";
 
 export function DebtsPage() {
+  const [editing, setEditing] = useState<Debt | "new" | null>(null);
+  return (
+    <>
+      <DebtsContent onNew={() => setEditing("new")} onEdit={setEditing} />
+      {editing && (
+        <DebtEditor
+          debt={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onListChanged={() => {
+            // El botón que abrió el formulario pudo desaparecer junto con la bienvenida.
+            flushSync(() => setEditing(null));
+            document.querySelector("main")?.focus();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+type Actions = { onNew: () => void; onEdit: (debt: Debt) => void };
+
+function DebtsContent({ onNew, onEdit }: Actions) {
   const debts = useDebts();
 
   const retry = <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />;
 
-  if (debts.data?.has_debts) return <DebtsOverview all={debts.data} />;
+  if (debts.data?.has_debts)
+    return <DebtsOverview all={debts.data} onNew={onNew} onEdit={onEdit} />;
   return (
     <Page>
       {debts.data && !debts.isError ? (
         <Message title="Todavía no tienes deudas registradas">
-          Cuando registres la primera, aquí verás a quién le debes, cuánto y para cuándo.
+          Para empezar solo necesitas a quién le debes y cuánto. Lo demás lo puedes agregar después.
+          <Button look="primary" onClick={onNew} className="mt-8 block min-h-[52px]">
+            Registrar mi primera deuda
+          </Button>
         </Message>
       ) : debts.errorUpdateCount > 0 ? (
         <Message title="No pudimos cargar tus deudas" alert>
@@ -37,7 +66,7 @@ export function DebtsPage() {
 }
 
 /** `all` son todas las deudas, sin filtrar: de ahí salen los acreedores que se pueden elegir. */
-function DebtsOverview({ all }: { all: DebtList }) {
+function DebtsOverview({ all, onNew, onEdit }: { all: DebtList } & Actions) {
   const [filters, setFilters] = useState(NO_FILTERS);
   const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
   const searchRef = useRef<HTMLInputElement>(null);
@@ -72,7 +101,14 @@ function DebtsOverview({ all }: { all: DebtList }) {
   );
 
   return (
-    <Page wall={wall}>
+    <Page
+      wall={wall}
+      action={
+        <Button look="primary" onClick={onNew}>
+          Registrar deuda
+        </Button>
+      }
+    >
       {failed && (
         <ErrorNotice
           text={
@@ -117,7 +153,13 @@ function DebtsOverview({ all }: { all: DebtList }) {
           className={`mt-6 flex flex-col gap-2 ${pending ? "opacity-40" : ""}`}
         >
           {list?.items.map((debt) => (
-            <DebtRow key={debt.id} debt={debt} tone={toneOf(debt)} onHighlight={setHighlighted} />
+            <DebtRow
+              key={debt.id}
+              debt={debt}
+              tone={toneOf(debt)}
+              onHighlight={setHighlighted}
+              onEdit={onEdit}
+            />
           ))}
         </ul>
       )}
@@ -160,20 +202,26 @@ function NoMatches({ dimmed, onClear }: { dimmed: boolean; onClear: () => void }
   );
 }
 
-function Page({ wall, children }: { wall?: React.ReactNode; children: React.ReactNode }) {
+type PageProps = { wall?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode };
+
+function Page({ wall, action, children }: PageProps) {
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <header className="border-b border-linea px-4 py-4 text-[23px] leading-none font-semibold tracking-[-0.03em] md:hidden">
-        Moni
-      </header>
-      {wall && <div className="contents max-md:block max-md:px-[16px] max-md:pt-6">{wall}</div>}
-      <main className="min-w-0 flex-1 px-[16px] pt-5 pb-8 md:px-[clamp(28px,3vw,40px)] md:pt-[30px] md:pb-10">
-        <p
-          aria-hidden="true"
-          className="mb-8 hidden text-[29px] leading-none font-semibold tracking-[-0.03em] md:block"
-        >
+    <div className="grid min-h-screen grid-rows-[auto_auto_1fr] md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[16px] max-md:border-b max-md:border-linea max-md:py-2.5 md:col-start-2 md:px-[clamp(28px,3vw,40px)] md:pt-[22px]">
+        <p className="flex min-h-11 items-center text-[23px] leading-none font-semibold tracking-[-0.03em] md:text-[29px]">
           Moni
         </p>
+        {action}
+      </header>
+      {wall && (
+        <div className="max-md:px-[16px] max-md:pt-6 md:col-start-1 md:row-span-2 md:row-start-1 md:flex">
+          {wall}
+        </div>
+      )}
+      <main
+        tabIndex={-1}
+        className="min-w-0 px-[16px] pt-5 pb-8 outline-none max-md:row-start-3 md:col-start-2 md:px-[clamp(28px,3vw,40px)] md:pt-6 md:pb-10"
+      >
         {children}
       </main>
     </div>
@@ -186,16 +234,6 @@ function RetryButton({ busy, onClick }: { busy: boolean; onClick: () => void }) 
     <Button aria-disabled={busy} onClick={() => !busy && onClick()}>
       {busy ? "Reintentando…" : "Reintentar"}
     </Button>
-  );
-}
-
-function Button(props: React.ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      className="min-h-11 cursor-pointer rounded-[5px] border border-linea-fuerte bg-boton px-5 text-base font-semibold text-texto"
-      {...props}
-    />
   );
 }
 

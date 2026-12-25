@@ -1,7 +1,7 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../lib/api";
-import type { DebtList, Institution } from "../lib/debts";
+import type { Debt, DebtList, Institution } from "../lib/debts";
 
 /** `params` sale de `toParams`. Mientras llega otra consulta, se conserva el resultado anterior. */
 export function useDebts(params = "") {
@@ -21,4 +21,29 @@ export function useInstitutions() {
     queryFn: () => api<Institution[]>("/creditor-institutions"),
     staleTime: Infinity,
   });
+}
+
+/** Registra una deuda o, con `id`, guarda sus cambios. */
+export function useSaveDebt(id?: string) {
+  return useMutation({
+    mutationFn: (body: Record<string, string | null>) =>
+      api<Debt>(id ? `/debts/${id}` : "/debts", {
+        method: id ? "PATCH" : "POST",
+        body: JSON.stringify(body),
+      }),
+    onSettled: useRefreshDebts(),
+  });
+}
+
+/**
+ * Espera a que la lista y el total estén al día. También se usa si algo falló, porque el cambio
+ * pudo guardarse aunque no llegara la respuesta. Las consultas que no están a la vista se
+ * descartan, para que no reaparezcan con totales viejos.
+ */
+function useRefreshDebts() {
+  const client = useQueryClient();
+  return () => {
+    client.removeQueries({ queryKey: ["debts"], type: "inactive" });
+    return client.invalidateQueries({ queryKey: ["debts"] });
+  };
 }

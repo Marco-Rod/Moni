@@ -10,8 +10,11 @@
   --color-boton: #2e2920;
   --color-linea: #353026;
   --color-linea-fuerte: #5b5344;
+  --color-borde-campo: #7a7062;
   --color-texto: #ebe1d3;
   --color-tenue: #b3aa9d;
+
+  --color-error: #ff8570;
 
   --color-banco: #f2bd39;
   --color-financiera: #8cc3eb;
@@ -25,6 +28,11 @@
     background: var(--color-fondo);
     color: var(--color-texto);
     color-scheme: dark;
+  }
+
+  /* La página no se desplaza detrás de un diálogo abierto. */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   :focus-visible {
