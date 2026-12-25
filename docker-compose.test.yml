@@ -1,0 +1,70 @@
+# PostgreSQL exclusivo para pruebas. Úsalo con los comandos `make test-db-*` (ver docs/testing.md).
+name: moni-test
+
+services:
+  db_test:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: moni_test_bootstrap
+      POSTGRES_PASSWORD: ${TEST_BOOTSTRAP_PASSWORD:?define TEST_BOOTSTRAP_PASSWORD en .env.test}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata_test:/var/lib/postgresql/data
+    networks: [test]
+    healthcheck:
+      # Por TCP: el servidor temporal de la primera inicialización solo atiende por socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U moni_test_bootstrap -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Único servicio, además de db_test, con la credencial de bootstrap.
+  db_init:
+    image: pgvector/pgvector:pg16
+    profiles: [tools]
+    environment:
+      PGHOST: db_test
+      TEST_ENV_ID: ${TEST_ENV_ID:?define TEST_ENV_ID en .env.test}
+      TEST_BOOTSTRAP_PASSWORD: ${TEST_BOOTSTRAP_PASSWORD:?define TEST_BOOTSTRAP_PASSWORD en .env.test}
+      TEST_ADMIN_PASSWORD: ${TEST_ADMIN_PASSWORD:?define TEST_ADMIN_PASSWORD en .env.test}
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:?define TEST_USER_PASSWORD en .env.test}
+    volumes:
+      - ./infra/db/test:/bootstrap:ro
+    networks: [test]
+    depends_on:
+      db_test:
+        condition: service_healthy
+    entrypoint: ["bash", "-c", "bash /bootstrap/bootstrap.sh && bash /bootstrap/verify.sh"]
+
+  api_test:
+    build: ./backend
+    profiles: [tools]
+    environment:
+      TEST_DATABASE_URL: ${TEST_DATABASE_URL:?define TEST_DATABASE_URL en .env.test}
+      TEST_ENV_ID: ${TEST_ENV_ID:?define TEST_ENV_ID en .env.test}
+    volumes:
+      - ./backend:/app
+    networks: [test]
+    depends_on:
+      db_test:
+        condition: service_healthy
+
+  api_migrations:
+    build: ./backend
+    profiles: [tools]
+    environment:
+      TEST_DATABASE_ADMIN_URL: ${TEST_DATABASE_ADMIN_URL:?define TEST_DATABASE_ADMIN_URL en .env.test}
+      TEST_ENV_ID: ${TEST_ENV_ID:?define TEST_ENV_ID en .env.test}
+    volumes:
+      - ./backend:/app
+    networks: [test]
+    depends_on:
+      db_test:
+        condition: service_healthy
+
+networks:
+  test:
+    internal: true
+
+volumes:
+  pgdata_test:
