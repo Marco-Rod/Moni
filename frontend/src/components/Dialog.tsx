@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 type Props = {
+  role?: "alertdialog";
   labelledBy: string;
+  describedBy?: string;
   /** El foco empieza en el elemento con `data-autofocus`, si hay uno. */
   children: React.ReactNode;
   /** Mientras guarda no se puede cerrar, para no dejar dudas de si se guardó. */
@@ -11,7 +13,15 @@ type Props = {
 };
 
 /** `<dialog>` nativo: el navegador atrapa el foco, atiende Esc y devuelve el foco al cerrar. */
-export function Dialog({ labelledBy, busy, onClose, className, children }: Props) {
+export function Dialog({
+  role,
+  labelledBy,
+  describedBy,
+  busy,
+  onClose,
+  className,
+  children,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const latest = useRef({ busy, onClose });
   useEffect(() => {
@@ -29,14 +39,21 @@ export function Dialog({ labelledBy, busy, onClose, className, children }: Props
   return (
     <dialog
       ref={ref}
+      role={role}
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && busy) event.preventDefault();
+      }}
       onCancel={(event) => {
+        // React también entrega aquí los eventos de un diálogo abierto dentro de este.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!busy) onClose();
       }}
       onClose={(event) => {
-        // Chrome cierra a la fuerza con un segundo Esc, aunque se cancele el evento anterior.
-        if (event.currentTarget.open) return;
+        // El gesto «atrás» del celular puede cerrarlo aunque se cancele el evento anterior.
+        if (event.target !== event.currentTarget || event.currentTarget.open) return;
         if (latest.current.busy) event.currentTarget.showModal();
         else latest.current.onClose();
       }}

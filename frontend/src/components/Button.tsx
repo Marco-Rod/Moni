@@ -1,5 +1,6 @@
 const LOOK = {
   primary: "bg-texto text-fondo",
+  danger: "bg-vencida text-fondo",
   secondary: "border border-linea-fuerte bg-boton text-texto",
 };
 

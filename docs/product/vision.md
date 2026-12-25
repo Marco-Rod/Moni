@@ -21,8 +21,7 @@ Las reglas técnicas que aplican estos principios están en [`AGENTS.md`](../../
 | Parte | Estado |
 |---|---|
 | Entorno local, CI y entorno de pruebas | Implementado |
-| Deudas propias pendientes (MVP-01): API | Implementado |
-| Deudas propias pendientes (MVP-01): pantalla | Aprobado, sin construir |
+| Deudas propias pendientes (MVP-01) | Implementado |
 | Resto del módulo de deudas | Dirección futura |
 | Categorías, movimientos, pagos fijos y resumen mensual | Dirección futura |
 | Presupuestos, alertas y simuladores | Dirección futura |
