@@ -1,5 +1,5 @@
 .PHONY: help up down logs build test test-unit test-integration test-migrations lint fmt typecheck front-check check check-full migrate migration psql pull-models \
-	test-db-up test-db-init test-db-status test-db-down test-db-reset
+	test-db-up test-db-init test-db-prepare test-db-status test-db-down test-db-reset
 
 # Las validaciones rápidas no levantan PostgreSQL. Con LOCAL=1 tampoco usan Docker:
 # requiere Python 3.12 con `pip install -e "backend[dev]"` y `npm ci` en frontend/.
@@ -34,7 +34,7 @@ test: test-unit test-integration test-migrations  ## Suite completa (requiere el
 test-unit:       ## Pruebas unitarias, sin PostgreSQL
 	$(API_RUN) pytest tests/unit
 
-test-integration: ## Pruebas de integración, con el PostgreSQL de pruebas
+test-integration: test-db-prepare  ## Pruebas de integración, con moni_test recién creada
 	$(TEST_COMPOSE) run --rm --build api_test pytest tests/integration
 
 test-migrations: ## Pruebas de migraciones, en bases temporales
@@ -75,6 +75,13 @@ test-db-up:      ## Inicia el PostgreSQL de pruebas
 
 test-db-init:    ## Prepara roles, bases y permisos de pruebas, y los verifica (repetible)
 	$(TEST_COMPOSE) run --rm db_init
+
+# El esquema pasa por un archivo para que un fallo de Alembic detenga el proceso.
+test-db-prepare: ## Recrea la base moni_test con las migraciones actuales (borra sus datos)
+	@$(TEST_COMPOSE) --profile tools build api_migrations
+	@sql=$$(mktemp) && trap 'rm -f "$$sql"' EXIT && \
+	$(TEST_COMPOSE) run --rm -T api_migrations alembic upgrade head --sql > "$$sql" && \
+	$(TEST_COMPOSE) run --rm -T --entrypoint bash db_init /bootstrap/prepare.sh < "$$sql"
 
 test-db-status:  ## Estado del entorno de pruebas
 	$(TEST_COMPOSE) ps -a

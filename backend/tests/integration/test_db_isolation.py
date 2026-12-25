@@ -1,38 +1,49 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, text
+from psycopg.errors import InsufficientPrivilege
+from sqlalchemy import Connection, Engine, func, select, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
 from app import db
+from app.models import User
 from tests.support.database import rolled_back_session
 
-# moni_test aún no tiene tablas; un ajuste de sesión también es transaccional y basta para
-# comprobar el rollback.
-SET = text("SELECT set_config('moni.prueba', :valor, false)")
-GET = text("SELECT current_setting('moni.prueba', true)")
+
+def user(email: str) -> User:
+    return User(email=email, name="Prueba")
 
 
-def test_commit_se_revierte_al_terminar(connection: Connection) -> None:
+def emails(session: Session) -> list[str]:
+    return list(session.scalars(select(User.email).order_by(User.email)))
+
+
+def test_commit_se_revierte_al_terminar(connection: Connection, engine: Engine) -> None:
     with rolled_back_session(connection) as session:
-        session.execute(SET, {"valor": "confirmado"})
+        session.add(user("a@example.com"))
         session.commit()
-        assert session.scalar(GET) == "confirmado"
-    assert not connection.scalar(GET)
+        assert emails(session) == ["a@example.com"]
+    with engine.connect() as other:
+        assert other.scalar(select(func.count()).select_from(User)) == 0
 
 
-def test_rollback_interno_conserva_lo_confirmado_antes(connection: Connection) -> None:
-    with rolled_back_session(connection) as session:
-        session.execute(SET, {"valor": "uno"})
-        session.commit()
-        session.execute(SET, {"valor": "dos"})
-        session.rollback()
-        assert session.scalar(GET) == "uno"
+def test_rollback_interno_conserva_lo_confirmado_antes(session: Session) -> None:
+    session.add(user("a@example.com"))
+    session.commit()
+    session.add(user("b@example.com"))
+    session.flush()
+    session.rollback()
+    assert emails(session) == ["a@example.com"]
 
 
-def test_el_rol_normal_no_puede_hacer_ddl(session: Session) -> None:
-    with pytest.raises(ProgrammingError, match="permission denied|42501"):
-        session.execute(text("CREATE TABLE prohibida (id int)"))
+@pytest.mark.parametrize(
+    "ddl",
+    ["CREATE TABLE prohibida (id int)", "DROP TABLE debts", "ALTER TABLE debts ADD x int"],
+)
+def test_el_rol_normal_no_puede_hacer_ddl(session: Session, ddl: str) -> None:
+    with pytest.raises(ProgrammingError) as error:
+        session.execute(text(ddl))
+    assert isinstance(error.value.orig, InsufficientPrivilege)
 
 
 def test_la_api_usa_la_sesion_de_pruebas(client: TestClient) -> None:

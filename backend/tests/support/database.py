@@ -63,6 +63,18 @@ def verify_identity(connection: Connection, user: str, database: str, env_id: st
         raise UnsafeTestDatabaseError(f"El marcador de {database} no coincide con TEST_ENV_ID.")
 
 
+def verify_schema(connection: Connection, head: str | None) -> None:
+    """Evita probar contra una base sin tablas o con migraciones atrasadas."""
+    current = None
+    if connection.scalar(text("SELECT to_regclass('public.alembic_version')")) is not None:
+        current = connection.scalar(text("SELECT version_num FROM alembic_version"))
+    if current != head:
+        raise UnsafeTestDatabaseError(
+            f"moni_test está en la versión {current} y se esperaba {head}. "
+            "Ejecuta `make test-db-prepare`."
+        )
+
+
 def verify_cluster(connection: Connection, database: str, env_id: str) -> str:
     """Contexto administrativo: además verifica la identidad física. Devuelve el identificador."""
     verify_identity(connection, ADMIN_USER, database, env_id)
