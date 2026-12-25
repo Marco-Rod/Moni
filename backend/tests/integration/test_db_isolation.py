@@ -1,12 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.errors import InsufficientPrivilege
-from sqlalchemy import Connection, Engine, func, select, text
+from sqlalchemy import Connection, Engine, select, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
 from app import db
 from app.models import User
+from app.services.users import LOCAL_USER_ID
 from tests.support.database import rolled_back_session
 
 
@@ -15,7 +16,9 @@ def user(email: str) -> User:
 
 
 def emails(session: Session) -> list[str]:
-    return list(session.scalars(select(User.email).order_by(User.email)))
+    """Omite al usuario local, que crea la migración 0003."""
+    query = select(User.email).where(User.id != LOCAL_USER_ID).order_by(User.email)
+    return list(session.scalars(query))
 
 
 def test_commit_se_revierte_al_terminar(connection: Connection, engine: Engine) -> None:
@@ -24,7 +27,7 @@ def test_commit_se_revierte_al_terminar(connection: Connection, engine: Engine) 
         session.commit()
         assert emails(session) == ["a@example.com"]
     with engine.connect() as other:
-        assert other.scalar(select(func.count()).select_from(User)) == 0
+        assert other.scalars(select(User.id)).all() == [LOCAL_USER_ID]
 
 
 def test_rollback_interno_conserva_lo_confirmado_antes(session: Session) -> None:
