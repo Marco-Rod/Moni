@@ -21,41 +21,51 @@ export type Filters = {
 export const NO_FILTERS: Filters = { search: "", status: "", creditor: "", sort: "default" };
 
 /** Parámetros para `GET /debts`. La API es la que busca, filtra, ordena y suma. */
-export function toParams(filters: Filters): string {
+export function toParams(filters: Filters, creditors: CreditorOption[] = []): string {
   const params = new URLSearchParams();
-  if (isCustom(filters.creditor)) {
-    params.set("custom_creditor_name", filters.creditor.slice(CUSTOM.length));
-  } else if (filters.creditor) {
-    params.set("creditor_id", filters.creditor);
-  }
+  const creditor = creditors.find((option) => option.value === filters.creditor);
+  if (creditor?.custom) params.set("custom_creditor_name", creditor.name);
+  else if (creditor) params.set("creditor_id", creditor.value);
   if (filters.search.trim()) params.set("search", filters.search.trim());
   if (filters.status) params.set("status", filters.status);
   if (filters.sort !== "default") params.set("sort", filters.sort);
   return params.toString();
 }
 
+export type CreditorOption = {
+  value: string;
+  label: string;
+  /** Como está escrito en la deuda; `label` puede llevar una aclaración. */
+  name: string;
+  custom: boolean;
+};
+
 /** Acreedores que aparecen en las deudas, sin repetir y en orden alfabético. */
-export function creditorOptions(debts: Debt[]): { value: string; label: string }[] {
-  const options = new Map<string, string>();
+export function creditorOptions(debts: Debt[]): CreditorOption[] {
+  const options = new Map<string, CreditorOption>();
   for (const debt of debts) {
+    const name = debt.creditor;
+    const custom = !debt.creditor_id;
     // Igual que la API: «Mamá» y «mama» son el mismo acreedor.
-    const value = debt.creditor_id ?? CUSTOM + normalize(debt.creditor);
-    if (!options.has(value)) options.set(value, debt.creditor);
+    const value = debt.creditor_id ?? `otro:${normalize(name)}`;
+    if (!options.has(value)) options.set(value, { value, label: name, name, custom });
   }
-  const all = [...options].map(([value, label]) => ({ value, label }));
-  const inCatalog = new Set(all.filter((o) => !isCustom(o.value)).map((o) => normalize(o.label)));
+  const all = [...options.values()];
+  const inCatalog = new Set(all.filter((o) => !o.custom).map((o) => normalize(o.name)));
   return all
-    .map(({ value, label }) => ({
-      value,
-      label: isCustom(value) && inCatalog.has(normalize(label)) ? `${label} (Otros)` : label,
-    }))
+    .map((option) =>
+      option.custom && inCatalog.has(normalize(option.name))
+        ? { ...option, label: `${option.name} (Otros)` }
+        : option,
+    )
     .sort((a, b) => a.label.localeCompare(b.label, "es"));
 }
 
-/** Distingue los acreedores escritos en «Otros» de los ids del catálogo. */
-const CUSTOM = "otro:";
-const isCustom = (value: string) => value.startsWith(CUSTOM);
-
+/** Solo sirve para agrupar: a la API se le manda siempre el nombre original. */
 function normalize(text: string): string {
-  return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }

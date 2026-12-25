@@ -47,7 +47,7 @@ function DebtsOverview({ all }: { all: DebtList }) {
   const typed = useDebounced(filters.search);
   const search = filters.search.trim() ? typed : "";
 
-  const debts = useDebts(toParams({ ...filters, creditor, search }));
+  const debts = useDebts(toParams({ ...filters, creditor, search }, creditors));
   const missing = !debts.data || debts.isPlaceholderData;
   const failed = debts.isError || (missing && debts.errorUpdateCount > 0);
   // Los datos provisionales son de la consulta anterior: tras un fallo no se muestran, y si la
@@ -103,6 +103,7 @@ function DebtsOverview({ all }: { all: DebtList }) {
       />
       {list?.items.length === 0 ? (
         <NoMatches
+          dimmed={pending}
           onClear={() => {
             change({ search: "", status: "", creditor: "" });
             searchRef.current?.focus();
@@ -145,9 +146,9 @@ function totalLabel({ filtered, items }: DebtList): string {
   return `Total de las ${items.length || ""} deudas filtradas`.replace("  ", " ");
 }
 
-function NoMatches({ onClear }: { onClear: () => void }) {
+function NoMatches({ dimmed, onClear }: { dimmed: boolean; onClear: () => void }) {
   return (
-    <section className="max-w-[520px] py-10 md:py-14">
+    <section className={`max-w-[520px] py-10 md:py-14 ${dimmed ? "opacity-40" : ""}`}>
       <h2 className="text-[clamp(1.625rem,2.8vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.03em]">
         Ninguna deuda coincide
       </h2>
