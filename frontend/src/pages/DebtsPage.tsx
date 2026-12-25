@@ -16,7 +16,7 @@ import { formatMoney } from "../lib/money";
 
 export function DebtsPage() {
   const [opened, setOpened] = useState<{ debt?: Debt; paying?: boolean } | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Debt | null>(null);
   const opener = useRef<Element | null>(null);
 
   function open(target: { debt?: Debt; paying?: boolean }) {
@@ -48,7 +48,7 @@ export function DebtsPage() {
           debt={opened.debt}
           paying={Boolean(opened.paying)}
           onClose={close}
-          onEdited={(debt) => setSaved(debt.id)}
+          onEdited={setSaved}
           onPaid={() => setSaved(null)}
         />
       )}
@@ -56,7 +56,7 @@ export function DebtsPage() {
         <DebtEditor
           onClose={close}
           onSaved={(debt) => {
-            setSaved(debt.id);
+            setSaved(debt);
             close();
           }}
         />
@@ -67,7 +67,7 @@ export function DebtsPage() {
 
 type ContentProps = {
   /** Última deuda guardada, hasta que cambian los filtros. */
-  saved: string | null;
+  saved: Debt | null;
   onFilter: () => void;
   onNew: () => void;
   onOpen: (debt: Debt) => void;
@@ -118,8 +118,8 @@ function DebtsOverview(props: { all: DebtList } & ContentProps) {
     setFilters((now) => ({ ...now, ...values }));
     onFilter();
   }
-  function clear() {
-    change({ search: "", status: "", creditor: "" });
+  function clear(status: Filters["status"] = "") {
+    change({ search: "", status, creditor: "" });
     searchRef.current?.focus();
   }
   const settled = filters.status === "settled";
@@ -145,7 +145,7 @@ function DebtsOverview(props: { all: DebtList } & ContentProps) {
     !updating &&
     !failed &&
     list?.filtered &&
-    !list.items.some((debt) => debt.id === saved);
+    !list.items.some((debt) => debt.id === saved.id);
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(
@@ -208,7 +208,9 @@ function DebtsOverview(props: { all: DebtList } & ContentProps) {
         {hidden && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-linea-fuerte bg-panel-alto px-4 py-3">
             <p>La deuda se guardó, pero no coincide con los filtros.</p>
-            <Button onClick={clear}>Ver todas</Button>
+            <Button onClick={() => clear(saved.status === "settled" ? "settled" : "")}>
+              {saved.status === "settled" ? "Ver liquidadas" : "Ver todas"}
+            </Button>
           </div>
         )}
       </div>
@@ -219,7 +221,7 @@ function DebtsOverview(props: { all: DebtList } & ContentProps) {
             text="Prueba con otra palabra o quita los filtros para ver todas."
             action="Quitar filtros"
             dimmed={pending}
-            onAction={clear}
+            onAction={() => clear()}
           />
         ) : (
           <EmptyList
@@ -227,10 +229,7 @@ function DebtsOverview(props: { all: DebtList } & ContentProps) {
             text="Aquí aparecerán las que registres. Las que ya pagaste siguen guardadas."
             action="Ver liquidadas"
             dimmed={pending}
-            onAction={() => {
-              change({ status: "settled" });
-              searchRef.current?.focus();
-            }}
+            onAction={() => clear("settled")}
           />
         )
       ) : (

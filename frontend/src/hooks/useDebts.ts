@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { api, ApiError } from "../lib/api";
 import type { Body } from "../lib/debtForm";
@@ -24,14 +30,26 @@ export function useInstitutions() {
   });
 }
 
+/** Una deuda y, debajo, sus abonos. Cuelga de "debts" para actualizarse junto con la lista. */
+export const debtKey = (id: string) => ["debts", "one", id];
+
+/** Muestra de inmediato lo que respondió la API al guardar, aunque la actualización tarde. */
+export async function keepDebt(client: QueryClient, debt: Debt) {
+  // Una consulta que ya iba en camino traería datos anteriores.
+  await client.cancelQueries({ queryKey: ["debts"] });
+  client.setQueryData(debtKey(debt.id), debt);
+}
+
 /** Registra una deuda o, con `id`, guarda sus cambios. */
 export function useSaveDebt(id?: string) {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Body) =>
       api<Debt>(id ? `/debts/${id}` : "/debts", {
         method: id ? "PATCH" : "POST",
         body: JSON.stringify(body),
       }),
+    onSuccess: (debt) => keepDebt(client, debt),
     onSettled: useRefreshDebts(),
   });
 }
@@ -56,7 +74,8 @@ const MAX_WAIT = 3000;
  */
 export function useRefreshDebts(deleted?: string) {
   const client = useQueryClient();
-  return () => {
+  return async () => {
+    await client.cancelQueries({ queryKey: ["debts"] });
     client.removeQueries({ queryKey: ["debts"], type: "inactive" });
     // El cambio ya está hecho: si la lista tarda, se sigue y la pantalla la marca como pendiente.
     return Promise.race([

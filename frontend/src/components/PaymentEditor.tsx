@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { useSavePayment } from "../hooks/usePayments";
@@ -6,6 +6,7 @@ import type { Debt } from "../lib/debts";
 import { formatMoney } from "../lib/money";
 import {
   findPaymentErrors,
+  isUncertain,
   newRequestId,
   type PaymentErrors,
   paymentErrorsFromApi,
@@ -19,9 +20,16 @@ import { Dialog } from "./Dialog";
 import { DialogHeader } from "./DialogHeader";
 import { Field, INPUT } from "./Field";
 
-type Props = { debt: Debt; onClose: () => void; onSaved: (saved: PaymentSaved) => void };
+type Props = {
+  debt: Debt;
+  /** Si el saldo de `debt` está confirmado, por confirmar o no se pudo consultar. */
+  balance: "known" | "pending" | "failed";
+  /** `uncertain`: un intento falló sin respuesta y el abono pudo guardarse. */
+  onClose: (uncertain: boolean) => void;
+  onSaved: (saved: PaymentSaved) => void;
+};
 
-export function PaymentEditor({ debt, onClose, onSaved }: Props) {
+export function PaymentEditor({ debt, balance, onClose, onSaved }: Props) {
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState<PaymentForm>(() => ({
@@ -34,6 +42,19 @@ export function PaymentEditor({ debt, onClose, onSaved }: Props) {
   // Uno por formulario: al reintentar, la API reconoce que es el mismo abono.
   const [requestId] = useState(newRequestId);
   const sending = useRef(false);
+  const uncertain = useRef(false);
+  // El saldo que se copió con «Pagué todo», mientras no se escriba otro importe.
+  const [copied, setCopied] = useState<string | null>(null);
+  const close = () => onClose(uncertain.current);
+
+  useEffect(() => {
+    if (copied === null || copied === debt.current_balance) return;
+    // El cambio puede venir de este mismo abono: al reintentar debe enviarse lo mismo.
+    if (save.isPending || uncertain.current) return;
+    setCopied(null);
+    setForm((now) => ({ ...now, amount: "" }));
+    setErrors((now) => ({ ...now, amount: "Tu saldo cambió. Revisa cuánto abonaste." }));
+  }, [copied, debt.current_balance, save.isPending]);
 
   function reject(found: PaymentErrors) {
     flushSync(() => setErrors(found));
@@ -49,6 +70,7 @@ export function PaymentEditor({ debt, onClose, onSaved }: Props) {
     try {
       onSaved(await save.mutateAsync(toPaymentBody(form, requestId)));
     } catch (error) {
+      uncertain.current ||= isUncertain(error);
       reject(paymentErrorsFromApi(error));
     } finally {
       sending.current = false;
@@ -56,6 +78,7 @@ export function PaymentEditor({ debt, onClose, onSaved }: Props) {
   }
 
   function change(values: Partial<PaymentForm>) {
+    if (values.amount !== undefined) setCopied(null);
     setForm((now) => ({ ...now, ...values }));
     const cleared = Object.fromEntries(Object.keys(values).map((field) => [field, undefined]));
     setErrors((now) => ({ ...now, ...cleared }));
@@ -65,7 +88,7 @@ export function PaymentEditor({ debt, onClose, onSaved }: Props) {
     <Dialog
       labelledBy={titleId}
       busy={save.isPending}
-      onClose={onClose}
+      onClose={close}
       className="m-auto w-[480px] max-w-[calc(100%-32px)] rounded-lg border border-linea-fuerte bg-panel-alto"
     >
       <form
@@ -78,7 +101,7 @@ export function PaymentEditor({ debt, onClose, onSaved }: Props) {
           id={titleId}
           title={`Abonar a ${debt.creditor}`}
           busy={save.isPending}
-          onClose={onClose}
+          onClose={close}
         />
         <Field label="¿Cuánto abonaste? (MXN)" error={errors.amount}>
           {(field) => (
@@ -95,11 +118,22 @@ export function PaymentEditor({ debt, onClose, onSaved }: Props) {
           )}
         </Field>
         <p className="-mt-3 flex flex-wrap items-center justify-between gap-x-3 text-[0.9375rem] text-tenue">
-          <span className="wrap-anywhere">Debes {formatMoney(debt.current_balance)}</span>
+          <span className="wrap-anywhere">
+            {balance === "pending"
+              ? "Consultando tu saldo…"
+              : balance === "failed"
+                ? `No pudimos confirmar tu saldo. El último que vimos es ${formatMoney(debt.current_balance)}.`
+                : `Debes ${formatMoney(debt.current_balance)}`}
+          </span>
           <button
             type="button"
-            onClick={() => change({ amount: debt.current_balance })}
-            className="min-h-11 cursor-pointer font-semibold text-texto underline underline-offset-4"
+            aria-disabled={balance !== "known"}
+            onClick={() => {
+              if (balance !== "known") return;
+              change({ amount: debt.current_balance });
+              setCopied(debt.current_balance);
+            }}
+            className="aria-disabled:opacity-50 min-h-11 cursor-pointer font-semibold text-texto underline underline-offset-4"
           >
             Pagué todo
           </button>
@@ -142,7 +176,7 @@ export function PaymentEditor({ debt, onClose, onSaved }: Props) {
           </Button>
           <Button
             aria-disabled={save.isPending}
-            onClick={() => !save.isPending && onClose()}
+            onClick={() => !save.isPending && close()}
             className="min-h-[50px] flex-[1_1_110px]"
           >
             Cancelar

@@ -28,7 +28,10 @@ type Props = {
   onDeleted?: () => void;
 };
 
-export function DebtEditor({ debt, onClose, onSaved, onDeleted = onClose }: Props) {
+export function DebtEditor({ debt: current, onClose, onSaved, onDeleted = onClose }: Props) {
+  // La deuda como estaba al abrir. Si cambia mientras se edita, compararla con la nueva haría
+  // pasar los datos viejos del formulario por cambios de la persona.
+  const [debt] = useState(current);
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState(() => toForm(debt));
@@ -241,8 +244,8 @@ export function DebtEditor({ debt, onClose, onSaved, onDeleted = onClose }: Prop
           )}
         </div>
       </form>
-      {debt && deleting && (
-        <DeleteDebt debt={debt} onKeep={() => setDeleting(false)} onDeleted={onDeleted} />
+      {current && deleting && (
+        <DeleteDebt debt={current} onKeep={() => setDeleting(false)} onDeleted={onDeleted} />
       )}
     </Dialog>
   );

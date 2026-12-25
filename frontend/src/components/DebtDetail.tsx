@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { useDebounced } from "../hooks/useDebounced";
 import { isGone, useDebt, usePayments } from "../hooks/usePayments";
@@ -27,6 +28,8 @@ export function DebtDetail({ debt: listed, paying, onClose, onEdited, onPaid }: 
   const debt = current.data;
   const [open, setOpen] = useState<"pay" | "edit" | null>(null);
   const [message, setMessage] = useState("");
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const slow = useDebounced(current.isFetching, 300) && current.isFetching;
   const [fromList, setFromList] = useState(paying);
   // Después de montar, para que quede encima de este diálogo y no debajo.
   useEffect(() => {
@@ -36,6 +39,17 @@ export function DebtDetail({ debt: listed, paying, onClose, onEdited, onPaid }: 
   function show(dialog: "pay" | "edit") {
     setMessage("");
     setOpen(dialog);
+  }
+
+  /** Cierra el diálogo de encima y cuenta qué pasó. */
+  function finish(text: string) {
+    flushSync(() => {
+      setFromList(false);
+      setOpen(null);
+      setMessage(text);
+    });
+    // «Abonar» desaparece al liquidar, y con él se perdería el foco.
+    if (document.activeElement === document.body) statusRef.current?.focus();
   }
 
   const gone = isGone(current.error);
@@ -48,10 +62,14 @@ export function DebtDetail({ debt: listed, paying, onClose, onEdited, onPaid }: 
     >
       <div className="flex flex-col gap-6 px-[18px] py-5 md:px-8 md:py-7">
         <DialogHeader id={titleId} title={debt.creditor} onClose={onClose} />
-        <section aria-label="Saldo">
+        <section aria-label="Saldo" aria-busy={slow}>
           {debt.name && <p className="-mt-4 mb-4 text-tenue wrap-anywhere">{debt.name}</p>}
-          <p className="text-tenue">{debt.status === "settled" ? "Ya no debes" : "Debes"}</p>
-          <p className="text-[clamp(min(1.625rem,11vw),9vw,2.75rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere">
+          <p className="text-tenue">
+            {slow ? "Actualizando…" : debt.status === "settled" ? "Ya no debes" : "Debes"}
+          </p>
+          <p
+            className={`text-[clamp(min(1.625rem,11vw),9vw,2.75rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere ${slow ? "opacity-40" : ""}`}
+          >
             {formatMoney(debt.current_balance)}
           </p>
           <p className="mt-1 text-tenue">
@@ -59,7 +77,7 @@ export function DebtDetail({ debt: listed, paying, onClose, onEdited, onPaid }: 
             {dueText(debt)}
           </p>
           {/* Existe desde antes, para que los lectores de pantalla anuncien el mensaje. */}
-          <p role="status" className="font-medium not-empty:mt-4">
+          <p ref={statusRef} role="status" tabIndex={-1} className="font-medium not-empty:mt-4">
             {message}
           </p>
           {current.isError && (
@@ -92,12 +110,18 @@ export function DebtDetail({ debt: listed, paying, onClose, onEdited, onPaid }: 
       {open === "pay" && (
         <PaymentEditor
           debt={debt}
-          onClose={() => (fromList ? onClose() : setOpen(null))}
+          balance={current.isFetching ? "pending" : current.isError ? "failed" : "known"}
+          onClose={(uncertain) => {
+            if (uncertain) {
+              finish(
+                "No pudimos confirmar tu abono. Revisa si ya está en el historial antes de repetirlo.",
+              );
+            } else if (fromList) onClose();
+            else setOpen(null);
+          }}
           onSaved={(saved) => {
             onPaid();
-            setFromList(false);
-            setOpen(null);
-            setMessage(
+            finish(
               saved.debt.status === "settled"
                 ? "Abono registrado. ¡Terminaste de pagar esta deuda!"
                 : "Abono registrado. Este es tu saldo nuevo.",
@@ -112,8 +136,7 @@ export function DebtDetail({ debt: listed, paying, onClose, onEdited, onPaid }: 
           onDeleted={onClose}
           onSaved={(saved) => {
             onEdited(saved);
-            setOpen(null);
-            setMessage("Cambios guardados.");
+            finish("Cambios guardados.");
           }}
         />
       )}
@@ -132,7 +155,7 @@ function History({ debtId }: { debtId: string }) {
         <h3 id={id} className="text-lg font-semibold">
           Abonos
         </h3>
-        {list && list.items.length > 0 && (
+        {list && (slow || list.items.length > 0) && (
           <p className="text-tenue wrap-anywhere">
             {slow ? "Actualizando…" : `Has abonado ${formatMoney(list.total)}`}
           </p>
@@ -149,7 +172,9 @@ function History({ debtId }: { debtId: string }) {
         </div>
       )}
       {!list && !payments.isError && <p className="mt-2 text-tenue">Cargando abonos…</p>}
-      {list?.items.length === 0 && <p className="mt-2 text-tenue">Todavía no hay abonos.</p>}
+      {list?.items.length === 0 && !slow && !payments.isError && (
+        <p className="mt-2 text-tenue">Todavía no hay abonos.</p>
+      )}
       {list && list.items.length > 0 && (
         <ul
           role="list"

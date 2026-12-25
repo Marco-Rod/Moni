@@ -30,8 +30,11 @@ export function toPaymentBody(form: PaymentForm, requestId: string) {
   };
 }
 
+/** Sin una respuesta clara, el abono pudo guardarse. */
+export const isUncertain = (error: unknown) => !(error instanceof ApiError) || error.status >= 500;
+
 export function paymentErrorsFromApi(error: unknown): PaymentErrors {
-  if (!(error instanceof ApiError) || error.status >= 500) {
+  if (!(error instanceof ApiError) || isUncertain(error)) {
     return {
       form: "No pudimos confirmar si el abono se guardó. Vuelve a intentarlo: no se registrará dos veces.",
     };
