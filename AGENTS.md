@@ -32,6 +32,8 @@ Consulta los archivos actuales del repositorio y los documentos de arquitectura 
 | `make up` / `make down` | Levanta / detiene servicios |
 | `make test-unit` | Pruebas unitarias, sin PostgreSQL |
 | `make test` | Suite completa (por ahora, solo unitarias) |
+| `make test-db-up` / `-init` / `-status` / `-down` | PostgreSQL de pruebas (ver `docs/testing.md`) |
+| `make test-db-reset CONFIRM=moni-test` | **Destructivo:** borra los datos de pruebas |
 | `make lint` / `make fmt` | ruff check+format / autoformato |
 | `make typecheck` | mypy estricto (backend) |
 | `make front-check` | typecheck + build del frontend |
