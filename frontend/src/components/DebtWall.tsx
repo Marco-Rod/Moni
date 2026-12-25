@@ -26,7 +26,7 @@ export function DebtWall({ debts, toneOf, highlighted }: Props) {
           style={{ flexGrow: debt.current_balance }}
           className={`@container-size min-w-2 basis-0 overflow-hidden text-fondo transition-opacity md:min-h-9 ${TONE_COLOR[toneOf(debt)]} ${highlighted && highlighted !== debt.id ? "opacity-30" : ""}`}
         >
-          <div className="hidden h-full flex-col justify-between px-4 py-2 md:flex">
+          <div className="hidden h-full flex-col justify-between px-4 py-1.5 leading-tight md:flex">
             <span className="truncate font-semibold">{debt.creditor}</span>
             <span className="hidden text-sm font-medium [@container(min-height:88px)]:block">
               {formatMoney(debt.current_balance)}

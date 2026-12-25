@@ -10,23 +10,26 @@ import { formatMoney } from "../lib/money";
 export function DebtsPage() {
   const debts = useDebts();
 
-  if (debts.data?.has_debts) return <DebtsOverview list={debts.data} />;
+  const retry = <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />;
+
+  if (debts.data?.has_debts) {
+    return (
+      <DebtsOverview
+        list={debts.data}
+        notice={debts.isError && <StaleNotice>{retry}</StaleNotice>}
+      />
+    );
+  }
   return (
     <Page>
-      {debts.data ? (
+      {debts.data && !debts.isError ? (
         <Message title="Todavía no tienes deudas registradas">
           Cuando registres la primera, aquí verás a quién le debes, cuánto y para cuándo.
         </Message>
-      ) : debts.isError ? (
+      ) : debts.errorUpdateCount > 0 ? (
         <Message title="No pudimos cargar tus deudas" alert>
           Revisa que la API de Moni esté encendida y vuelve a intentarlo.
-          <button
-            type="button"
-            onClick={() => debts.refetch()}
-            className="mt-6 block min-h-11 cursor-pointer rounded-[5px] border border-linea-fuerte bg-boton px-5 text-base font-semibold text-texto"
-          >
-            Reintentar
-          </button>
+          <div className="mt-6">{retry}</div>
         </Message>
       ) : (
         <p role="status" className="text-tenue">
@@ -37,7 +40,7 @@ export function DebtsPage() {
   );
 }
 
-function DebtsOverview({ list }: { list: DebtList }) {
+function DebtsOverview({ list, notice }: { list: DebtList; notice: React.ReactNode }) {
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(
@@ -49,16 +52,18 @@ function DebtsOverview({ list }: { list: DebtList }) {
 
   return (
     <Page wall={wall}>
+      {notice}
       <h1 className="text-tenue">Total de tus deudas</h1>
-      <p className="mt-0.5 text-[clamp(26px,8.4vw,62px)] leading-[1.15] font-bold tracking-[-0.022em] md:text-[clamp(35px,4.8vw,62px)]">
+      <p className="mt-0.5 text-[clamp(min(1.625rem,12vw),8.4vw,3.875rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere md:text-[clamp(2.1875rem,4.8vw,3.875rem)]">
         {formatMoney(list.total)}
       </p>
-      <ul aria-label="Deudas" className="mt-6 flex flex-col gap-2">
+      <ul role="list" aria-label="Deudas" className="mt-6 flex flex-col gap-2">
         {list.items.map((debt) => (
           <DebtRow key={debt.id} debt={debt} tone={toneOf(debt)} onHighlight={setHighlighted} />
         ))}
       </ul>
       <ul
+        role="list"
         aria-label="Significado de los colores"
         className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-tenue"
       >
@@ -82,8 +87,8 @@ function Page({ wall, children }: { wall?: React.ReactNode; children: React.Reac
       <header className="border-b border-linea px-4 py-4 text-[23px] leading-none font-semibold tracking-[-0.03em] md:hidden">
         Moni
       </header>
-      {wall && <div className="contents max-md:block max-md:px-4 max-md:pt-6">{wall}</div>}
-      <main className="min-w-0 flex-1 px-4 pt-5 pb-8 md:px-[clamp(28px,3vw,40px)] md:pt-[30px] md:pb-10">
+      {wall && <div className="contents max-md:block max-md:px-[16px] max-md:pt-6">{wall}</div>}
+      <main className="min-w-0 flex-1 px-[16px] pt-5 pb-8 md:px-[clamp(28px,3vw,40px)] md:pt-[30px] md:pb-10">
         <p
           aria-hidden="true"
           className="mb-8 hidden text-[29px] leading-none font-semibold tracking-[-0.03em] md:block"
@@ -96,10 +101,36 @@ function Page({ wall, children }: { wall?: React.ReactNode; children: React.Reac
   );
 }
 
+/** Sigue montado mientras reintenta, para no perder el foco del teclado. */
+function RetryButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-disabled={busy}
+      onClick={() => !busy && onClick()}
+      className="min-h-11 cursor-pointer rounded-[5px] border border-linea-fuerte bg-boton px-5 text-base font-semibold text-texto"
+    >
+      {busy ? "Reintentando…" : "Reintentar"}
+    </button>
+  );
+}
+
+function StaleNotice({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      role="alert"
+      className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-vencida bg-panel-alto px-4 py-3"
+    >
+      <p>No pudimos actualizar tus deudas. Estos datos pueden no estar al día.</p>
+      {children}
+    </div>
+  );
+}
+
 function Message(props: { title: string; alert?: boolean; children: React.ReactNode }) {
   return (
     <section role={props.alert ? "alert" : undefined} className="max-w-[640px] py-5 md:py-9">
-      <h1 className="text-[clamp(34px,4.4vw,56px)] leading-[1.05] font-bold tracking-[-0.035em] text-balance">
+      <h1 className="text-[clamp(2.125rem,4.4vw,3.5rem)] leading-[1.05] font-bold tracking-[-0.035em] text-balance">
         {props.title}
       </h1>
       <div className="mt-5 max-w-[44ch] text-lg text-tenue">{props.children}</div>

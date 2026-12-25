@@ -2,7 +2,7 @@
 
 Sistema personal para llevar ingresos, gastos, obligaciones mensuales, deudas e ingresos extra, con un asistente local (Ollama) que explica, analiza y aconseja sobre *tus* números sin enviar datos a terceros.
 
-> Estado: en desarrollo. Ya existen la base de datos y el catálogo de acreedores; faltan el registro de deudas, las pantallas y el asistente. Ver [`docs/roadmap.md`](docs/roadmap.md).
+> Estado: en desarrollo. Ya puedes registrar deudas desde la API y ver la lista en la web; faltan el resto de la pantalla de deudas, las demás partes de Moni y el asistente. Ver [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Stack
 FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL 16 + pgvector · Ollama · Docker Compose · React · Vite · Tailwind · TanStack Query.
