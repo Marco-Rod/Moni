@@ -1,6 +1,6 @@
 export type Debt = {
   id: string;
-  status: "active" | "overdue";
+  status: "active" | "overdue" | "settled";
   creditor: string;
   creditor_id: string | null;
   custom_creditor_name: string | null;
@@ -29,15 +29,16 @@ export type Institution = {
 };
 
 /** Qué representa el color de una deuda. Estar vencida pesa más que el tipo de acreedor. */
-export type DebtTone = "bank" | "financial" | "other" | "overdue" | "unknown";
+export type DebtTone = "bank" | "financial" | "other" | "overdue" | "settled" | "unknown";
 
 export function debtTone(debt: Debt, kinds: Map<string, Institution["kind"]>): DebtTone {
-  if (debt.status === "overdue") return "overdue";
+  if (debt.status !== "active") return debt.status;
   if (!debt.creditor_id) return "other";
   return kinds.get(debt.creditor_id) ?? "unknown";
 }
 
 export function dueText(debt: Debt): string {
+  if (debt.status === "settled") return "Sin saldo pendiente";
   if (!debt.due_date) return "Sin fecha límite";
   return `${debt.status === "overdue" ? "Venció" : "Vence"} el ${formatDate(debt.due_date)}`;
 }

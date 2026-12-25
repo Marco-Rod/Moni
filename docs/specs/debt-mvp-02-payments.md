@@ -130,5 +130,5 @@ Registrar y corregir devuelven el abono y la deuda con su saldo nuevo.
 ## 9. Entregas
 
 1. API: abonos y deudas liquidadas, con su migración. Van juntos porque, sin el estado liquidada, una deuda en cero aparecería como activa.
-2. Pantalla: detalle, historial y abonar.
-3. Pantalla: corregir y eliminar abonos, y liquidadas.
+2. Pantalla: detalle, historial, abonar y liquidadas, con el aviso de D2 al eliminar una deuda. Las liquidadas van aquí para que una deuda pagada no desaparezca sin forma de verla.
+3. Pantalla: corregir y eliminar abonos.

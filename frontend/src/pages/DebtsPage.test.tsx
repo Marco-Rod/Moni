@@ -72,9 +72,9 @@ test("muestra las deudas en el orden de la API y el total que calculó el backen
     ),
   );
   const [first, second, third] = await rows();
-  expect(first.textContent).toBe("Mamá$8,500.00Sin fecha límite");
-  expect(second.textContent).toBe("NubankTarjeta$8,500.00Vence el 8 ene 2027");
-  expect(third.textContent).toBe("BetoVencida$8,500.00Venció el 20 dic 2026");
+  expect(first.textContent).toBe("Mamá$8,500.00Sin fecha límiteAbonar");
+  expect(second.textContent).toBe("NubankTarjeta$8,500.00Vence el 8 ene 2027Abonar");
+  expect(third.textContent).toBe("BetoVencida$8,500.00Venció el 20 dic 2026Abonar");
   expect(screen.getByText("$123,456.70")).toBeTruthy();
 });
 

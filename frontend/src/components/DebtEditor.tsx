@@ -18,11 +18,20 @@ import { Button } from "./Button";
 import { Chevron } from "./Chevron";
 import { DeleteDebt } from "./DeleteDebt";
 import { Dialog } from "./Dialog";
+import { DialogHeader } from "./DialogHeader";
 import { Field, INPUT } from "./Field";
 
-type Props = { debt?: Debt; onClose: () => void; onSaved: (debt: Debt) => void };
+type Props = {
+  debt?: Debt;
+  onClose: () => void;
+  onSaved: (debt: Debt) => void;
+  onDeleted?: () => void;
+};
 
-export function DebtEditor({ debt, onClose, onSaved }: Props) {
+export function DebtEditor({ debt: current, onClose, onSaved, onDeleted = onClose }: Props) {
+  // La deuda como estaba al abrir. Si cambia mientras se edita, compararla con la nueva haría
+  // pasar los datos viejos del formulario por cambios de la persona.
+  const [debt] = useState(current);
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState(() => toForm(debt));
@@ -92,29 +101,12 @@ export function DebtEditor({ debt, onClose, onSaved }: Props) {
         onSubmit={submit}
         className="flex min-h-full flex-col gap-5 px-[18px] py-5 md:px-8 md:py-7"
       >
-        <div className="flex items-center justify-between gap-4">
-          <h2
-            id={titleId}
-            className="min-w-0 text-[1.6875rem] wrap-anywhere leading-[1.1] font-bold tracking-[-0.03em]"
-          >
-            {debt ? "Editar deuda" : "Registrar deuda"}
-          </h2>
-          <button
-            type="button"
-            aria-label="Cerrar"
-            aria-disabled={save.isPending}
-            onClick={() => !save.isPending && onClose()}
-            className="-mr-[10px] grid size-[44px] flex-none cursor-pointer place-items-center"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 18 18"
-              className="w-[18px] fill-none stroke-current stroke-[1.8]"
-            >
-              <path d="M2 2l14 14M16 2L2 16" />
-            </svg>
-          </button>
-        </div>
+        <DialogHeader
+          id={titleId}
+          title={debt ? "Editar deuda" : "Registrar deuda"}
+          busy={save.isPending}
+          onClose={onClose}
+        />
 
         <CreditorField debt={debt} error={errors.creditor} {...bind("creditor")} />
         {form.creditor === OTHER && (
@@ -252,8 +244,8 @@ export function DebtEditor({ debt, onClose, onSaved }: Props) {
           )}
         </div>
       </form>
-      {debt && deleting && (
-        <DeleteDebt debt={debt} onKeep={() => setDeleting(false)} onDeleted={onClose} />
+      {current && deleting && (
+        <DeleteDebt debt={current} onKeep={() => setDeleting(false)} onDeleted={onDeleted} />
       )}
     </Dialog>
   );

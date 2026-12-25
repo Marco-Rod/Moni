@@ -40,7 +40,7 @@ def create_payment(
     if repeated:
         if any(getattr(repeated, field) != value for field, value in values.items()):
             raise ConflictError(
-                "Este abono ya se había guardado con otros datos. Corrígelo desde el historial."
+                "Este abono ya se había guardado con otros datos. Revísalo en el historial."
             )
         return repeated, debt
     deleted = select(DebtPaymentChange.id).where(

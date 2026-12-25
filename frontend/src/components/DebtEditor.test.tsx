@@ -16,6 +16,7 @@ beforeEach(() => {
 
 afterEach(() => {
   holdList = undefined;
+  payments = { items: [], total: "0.00" };
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -45,6 +46,9 @@ type Sent = { method: string; path: string; body: Record<string, string | null> 
 /** Demora o falla la lista de deudas. */
 let holdList: (() => Promise<Response> | undefined) | undefined;
 
+/** Abonos de cualquier deuda. */
+let payments: object = { items: [], total: "0.00" };
+
 /** API simulada: `respond` contesta al guardar; por defecto, guarda. */
 function show(
   items: object[],
@@ -64,10 +68,18 @@ function show(
         return new Response(null, { status: 204 });
       }
       const kept = init.method === "POST" ? items : items.filter((item) => item !== STORED);
-      items = [...kept, { ...STORED, ...request.body, id: "n" }];
+      items = [...kept, { ...STORED, ...request.body, id: init.method === "POST" ? "n" : "d1" }];
       return Response.json(items.at(-1));
     }
     if (path === "/creditor-institutions") return institutions();
+    if (path.endsWith("/payments")) return Response.json(payments);
+    const one = path.match(/^\/debts\/(\w+)$/)?.[1];
+    if (one) {
+      const found = items.find((item) => "id" in item && item.id === one);
+      return found
+        ? Response.json(found)
+        : Response.json({ detail: "No existe." }, { status: 404 });
+    }
     if (path.includes("status=overdue")) {
       return Response.json({ items: [], total: "0.00", filtered: true, has_debts: true });
     }
@@ -93,6 +105,16 @@ const openNew = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Registrar mi primera deuda" }));
   await screen.findByRole("option", { name: "BBVA" });
 };
+/** Abre el detalle de una deuda y, desde ahí, el formulario. */
+const edit = async (who: string) => {
+  fireEvent.click(await screen.findByRole("button", { name: `Ver deuda con ${who}` }));
+  press("Editar");
+};
+const formClosed = () =>
+  waitFor(
+    () => expect(screen.queryByRole("dialog", { name: /^(Editar|Registrar) deuda$/ })).toBeNull(),
+    { timeout: 4500 },
+  );
 const submit = () => fireEvent.submit(document.querySelector("form")!);
 
 test("registra la primera deuda solo con acreedor y saldo", async () => {
@@ -156,7 +178,7 @@ test("un doble envío registra una sola deuda, y mientras guarda no se cierra", 
   expect(screen.getByRole("dialog")).toBeTruthy();
   expect(sent).toHaveLength(1);
   finish();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await formClosed();
 });
 
 test("un error de la API en un dato opcional abre la sección y conserva lo escrito", async () => {
@@ -185,13 +207,13 @@ test("si la API no responde, lo explica y permite volver a intentar", async () =
   expect((await screen.findByRole("alert")).textContent).toContain("Revisa tu lista");
   up = true;
   submit();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await formClosed();
   expect(sent).toHaveLength(2);
 });
 
 test("edita con los datos guardados, sin abrir los opcionales", async () => {
   const sent = show([STORED]);
-  fireEvent.click(await screen.findByRole("button", { name: "Editar deuda con Mamá, Mudanza" }));
+  await edit("Mamá, Mudanza");
   await screen.findByRole("option", { name: "BBVA" });
   expect(screen.getByLabelText<HTMLInputElement>(/Nombre de la persona/).value).toBe("Mamá");
   expect(screen.getByLabelText<HTMLInputElement>(/Cuánto debes/).value).toBe("1500.00");
@@ -201,7 +223,7 @@ test("edita con los datos guardados, sin abrir los opcionales", async () => {
   type("Nombre de la deuda", "");
   type(/A quién/, "id-klar");
   submit();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await formClosed();
   // Solo lo que cambió: enviar todo podría deshacer algo guardado en otra pestaña.
   expect(sent[0]).toEqual({
     method: "PATCH",
@@ -212,7 +234,7 @@ test("edita con los datos guardados, sin abrir los opcionales", async () => {
 
 const OTHER_DEBT = { ...STORED, id: "d2", creditor: "Beto", custom_creditor_name: "Beto" };
 const openDelete = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: "Editar deuda con Mamá, Mudanza" }));
+  await edit("Mamá, Mudanza");
   press("Eliminar deuda");
   return within(screen.getByRole("alertdialog", { name: "¿Eliminar la deuda con Mamá?" }));
 };
@@ -265,10 +287,10 @@ test("al confirmar, la deuda desaparece y el total se actualiza", async () => {
   const confirm = await readyToDelete(dialog);
   fireEvent.click(confirm);
   fireEvent.click(confirm);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await formClosed();
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  expect(screen.queryByRole("button", { name: /Mamá/ })).toBeNull();
-  expect(screen.getByRole("button", { name: /Beto/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Ver .*Mamá/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /^Ver .*Beto/ })).toBeTruthy();
   expect(screen.getByText("$100.00")).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole("main"));
   expect(sent).toEqual([{ method: "DELETE", path: "/debts/d1", body: null }]);
@@ -296,14 +318,13 @@ test("eliminar una deuda que ya no existe se da por hecho", async () => {
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 
-const openEdit = async () =>
-  fireEvent.click(await screen.findByRole("button", { name: "Editar deuda con Mamá, Mudanza" }));
+const openEdit = async () => await edit("Mamá, Mudanza");
 
 test("guardar sin cambios cierra sin llamar a la API", async () => {
   const sent = show([STORED]);
   await openEdit();
   submit();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await formClosed();
   expect(sent).toHaveLength(0);
 });
 
@@ -322,7 +343,7 @@ test("una fecha a medias no se pierde, aunque la sección esté cerrada", async 
 test("si el catálogo no carga, conserva el acreedor y ofrece «Otros»", async () => {
   const debt = { ...STORED, creditor: "BBVA", creditor_id: "id-bbva", custom_creditor_name: null };
   show([debt], undefined, () => new Response(null, { status: 500 }));
-  fireEvent.click(await screen.findByRole("button", { name: "Editar deuda con BBVA, Mudanza" }));
+  await edit("BBVA, Mudanza");
   const select = screen.getByLabelText<HTMLSelectElement>(/A quién/);
   expect(select.selectedOptions[0].textContent).toBe("BBVA");
   await waitFor(
@@ -352,6 +373,7 @@ test("avisa si la deuda guardada queda oculta por los filtros", async () => {
   show([STORED]);
   await openEdit();
   press("Cancelar");
+  press("Cerrar");
   press("Vencidas");
   await screen.findByRole("heading", { name: "Ninguna deuda coincide" });
   press("Registrar deuda");
@@ -376,7 +398,7 @@ test("si la respuesta se pierde, la lista se actualiza por si se guardó", async
   type(/Cuánto debes/, "10");
   submit();
   expect((await screen.findByRole("alert")).textContent).toContain("Revisa tu lista");
-  expect(screen.getByRole("button", { name: "Editar deuda con Mamá, Mudanza" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Ver deuda con Mamá, Mudanza" })).toBeTruthy();
 });
 
 test("si se perdió la respuesta, volver al saldo anterior sí se guarda", async () => {
@@ -389,7 +411,7 @@ test("si se perdió la respuesta, volver al saldo anterior sí se guarda", async
   up = true;
   type(/Cuánto debes/, "1500.00");
   submit();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await formClosed();
   expect(sent.map((request) => request.body)).toEqual([
     { current_balance: "400" },
     { current_balance: "1500.00" },
@@ -403,7 +425,7 @@ test("si la lista tarda, el formulario cierra y no aparece la bienvenida", async
   type(/Cuánto debes/, "10");
   holdList = () => new Promise(() => {});
   submit();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 4500 });
+  await formClosed();
   expect(screen.getByText(/La deuda se guardó. Actualizando/)).toBeTruthy();
   expect(screen.queryByText("Todavía no tienes deudas registradas")).toBeNull();
 }, 8000);
@@ -425,7 +447,26 @@ test("sin filtros, un fallo al actualizar no se atribuye a los filtros", async (
   type(/Cuánto debes/, "10");
   holdList = () => Promise.resolve(new Response(null, { status: 500 }));
   submit();
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await formClosed();
   expect((await screen.findByRole("alert")).textContent).toContain("No pudimos actualizar");
   expect(screen.queryByText(/no coincide con los filtros/)).toBeNull();
+});
+
+test.each([
+  [0, "Se borrará el registro y no podrás recuperarlo."],
+  [1, "Se borrará el registro junto con su abono, y no podrás recuperarlos."],
+  [3, "Se borrará el registro junto con sus 3 abonos, y no podrás recuperarlos."],
+])("la confirmación dice cuántos abonos se pierden: %i", async (count, text) => {
+  payments = {
+    items: Array.from({ length: count }, (_, id) => ({
+      id: String(id),
+      amount: "1.00",
+      paid_on: "2026-12-01",
+      notes: null,
+    })),
+    total: "0.00",
+  };
+  show([STORED]);
+  const dialog = await openDelete();
+  expect(await dialog.findByText(text)).toBeTruthy();
 });

@@ -22,7 +22,7 @@ Las reglas técnicas que aplican estos principios están en [`AGENTS.md`](../../
 |---|---|
 | Entorno local, CI y entorno de pruebas | Implementado |
 | Deudas propias pendientes (MVP-01) | Implementado |
-| Abonos a deudas y deudas liquidadas (MVP-02) | Aprobado, sin construir |
+| Abonos a deudas y deudas liquidadas (MVP-02) | Implementado, salvo corregir y eliminar abonos en la pantalla |
 | Resto del módulo de deudas | Dirección futura |
 | Categorías, movimientos, pagos fijos y resumen mensual | Dirección futura |
 | Presupuestos, alertas y simuladores | Dirección futura |

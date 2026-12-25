@@ -25,7 +25,8 @@ export function DebtWall({ debts, toneOf, highlighted, dimmed }: Props) {
       {debts.map((debt) => (
         <div
           key={debt.id}
-          style={{ flexGrow: debt.current_balance }}
+          // Las liquidadas no tienen saldo que comparar: se reparten igual.
+          style={{ flexGrow: debt.status === "settled" ? 1 : debt.current_balance }}
           className={`@container-size min-w-2 basis-0 overflow-hidden text-fondo transition-opacity md:min-h-9 ${TONE_COLOR[toneOf(debt)]} ${dimmed || (highlighted && highlighted !== debt.id) ? "opacity-30" : ""}`}
         >
           <div className="hidden h-full flex-col justify-between px-4 py-1.5 leading-tight md:flex">

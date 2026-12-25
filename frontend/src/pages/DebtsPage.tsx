@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "../components/Button";
+import { DebtDetail } from "../components/DebtDetail";
 import { DebtEditor } from "../components/DebtEditor";
 import { DebtFilters } from "../components/DebtFilters";
 import { DebtRow } from "../components/DebtRow";
@@ -14,18 +15,23 @@ import { creditorOptions, type Filters, NO_FILTERS, toParams } from "../lib/filt
 import { formatMoney } from "../lib/money";
 
 export function DebtsPage() {
-  const [editing, setEditing] = useState<Debt | "new" | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ debt?: Debt; paying?: boolean } | null>(null);
+  const [saved, setSaved] = useState<Debt | null>(null);
+  const opener = useRef<Element | null>(null);
 
-  function open(target: Debt | "new") {
+  function open(target: { debt?: Debt; paying?: boolean }) {
+    opener.current = document.activeElement;
     setSaved(null);
-    setEditing(target);
+    setOpened(target);
   }
 
   function close() {
-    flushSync(() => setEditing(null));
-    // El navegador devuelve el foco a lo que abrió el formulario, que pudo desaparecer.
-    if (document.activeElement === document.body) document.querySelector("main")?.focus();
+    flushSync(() => setOpened(null));
+    // Con un diálogo sobre otro, el navegador no siempre devuelve el foco. Y lo que abrió este
+    // pudo desaparecer de la lista.
+    const usable = opener.current?.isConnected && opener.current !== document.body;
+    const target = usable ? opener.current : document.querySelector("main");
+    if (target instanceof HTMLElement) target.focus();
   }
 
   return (
@@ -33,15 +39,24 @@ export function DebtsPage() {
       <DebtsContent
         saved={saved}
         onFilter={() => setSaved(null)}
-        onNew={() => open("new")}
-        onEdit={open}
+        onNew={() => open({})}
+        onOpen={(debt) => open({ debt })}
+        onPay={(debt) => open({ debt, paying: true })}
       />
-      {editing && (
+      {opened?.debt && (
+        <DebtDetail
+          debt={opened.debt}
+          paying={Boolean(opened.paying)}
+          onClose={close}
+          onEdited={setSaved}
+          onPaid={() => setSaved(null)}
+        />
+      )}
+      {opened && !opened.debt && (
         <DebtEditor
-          debt={editing === "new" ? undefined : editing}
           onClose={close}
           onSaved={(debt) => {
-            setSaved(debt.id);
+            setSaved(debt);
             close();
           }}
         />
@@ -52,10 +67,11 @@ export function DebtsPage() {
 
 type ContentProps = {
   /** Última deuda guardada, hasta que cambian los filtros. */
-  saved: string | null;
+  saved: Debt | null;
   onFilter: () => void;
   onNew: () => void;
-  onEdit: (debt: Debt) => void;
+  onOpen: (debt: Debt) => void;
+  onPay: (debt: Debt) => void;
 };
 
 function DebtsContent(props: ContentProps) {
@@ -93,19 +109,23 @@ function DebtsContent(props: ContentProps) {
   );
 }
 
-/** `all` son todas las deudas, sin filtrar: de ahí salen los acreedores que se pueden elegir. */
-function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList } & ContentProps) {
+/** `all` son todas las deudas con saldo, sin filtrar. */
+function DebtsOverview(props: { all: DebtList } & ContentProps) {
+  const { all, saved, onFilter, onNew } = props;
   const [filters, setFilters] = useState(NO_FILTERS);
   const searchRef = useRef<HTMLInputElement>(null);
   function change(values: Partial<Filters>) {
     setFilters((now) => ({ ...now, ...values }));
     onFilter();
   }
-  function clear() {
-    change({ search: "", status: "", creditor: "" });
+  function clear(status: Filters["status"] = "") {
+    change({ search: "", status, creditor: "" });
     searchRef.current?.focus();
   }
-  const creditors = useMemo(() => creditorOptions(all.items), [all.items]);
+  const settled = filters.status === "settled";
+  // Se puede elegir entre los acreedores de las deudas que se están viendo.
+  const selectable = useDebts(settled ? "status=settled" : "").data ?? all;
+  const creditors = useMemo(() => creditorOptions(selectable.items), [selectable.items]);
   // Si el acreedor elegido ya no tiene deudas, deja de filtrar.
   const creditor = creditors.some((o) => o.value === filters.creditor) ? filters.creditor : "";
   const typed = useDebounced(filters.search);
@@ -125,7 +145,7 @@ function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList 
     !updating &&
     !failed &&
     list?.filtered &&
-    !list.items.some((debt) => debt.id === saved);
+    !list.items.some((debt) => debt.id === saved.id);
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(
@@ -164,14 +184,18 @@ function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList 
       )}
       <div aria-live="polite" aria-atomic="true" aria-busy={pending}>
         <h1 className="text-tenue">
-          {pending ? "Actualizando…" : list ? totalLabel(list) : "Total no disponible"}
+          {pending ? "Actualizando…" : list ? totalLabel(list, settled) : "Total no disponible"}
         </h1>
         <p
           className={`mt-0.5 text-[clamp(min(1.625rem,12vw),8.4vw,3.875rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere md:text-[clamp(2.1875rem,4.8vw,3.875rem)] ${pending ? "opacity-40" : ""}`}
         >
           {list ? formatMoney(list.total) : "—"}
         </p>
-        {list?.items.length === 0 && <p className="sr-only">Ninguna deuda coincide.</p>}
+        {list?.items.length === 0 && (
+          <p className="sr-only">
+            {list.filtered ? "Ninguna deuda coincide." : "Todas tus deudas están liquidadas."}
+          </p>
+        )}
       </div>
       <DebtFilters
         filters={{ ...filters, creditor }}
@@ -184,12 +208,30 @@ function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList 
         {hidden && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-linea-fuerte bg-panel-alto px-4 py-3">
             <p>La deuda se guardó, pero no coincide con los filtros.</p>
-            <Button onClick={clear}>Ver todas</Button>
+            <Button onClick={() => clear(saved.status === "settled" ? "settled" : "")}>
+              {saved.status === "settled" ? "Ver liquidadas" : "Ver todas"}
+            </Button>
           </div>
         )}
       </div>
       {list?.items.length === 0 ? (
-        <NoMatches dimmed={pending} onClear={clear} />
+        list.filtered ? (
+          <EmptyList
+            title="Ninguna deuda coincide"
+            text="Prueba con otra palabra o quita los filtros para ver todas."
+            action="Quitar filtros"
+            dimmed={pending}
+            onAction={() => clear()}
+          />
+        ) : (
+          <EmptyList
+            title="Todas tus deudas están liquidadas"
+            text="Aquí aparecerán las que registres. Las que ya pagaste siguen guardadas."
+            action="Ver liquidadas"
+            dimmed={pending}
+            onAction={() => clear("settled")}
+          />
+        )
       ) : (
         <ul
           role="list"
@@ -203,46 +245,56 @@ function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList 
               debt={debt}
               tone={toneOf(debt)}
               onHighlight={setHighlighted}
-              onEdit={onEdit}
+              onOpen={props.onOpen}
+              onPay={props.onPay}
             />
           ))}
         </ul>
       )}
-      <ul
-        role="list"
-        aria-label="Significado de los colores"
-        className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-tenue"
-      >
-        {Object.entries(TONE_LABEL).map(([tone, label]) => (
-          <li key={tone} className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className={`size-[11px] ${TONE_COLOR[tone as keyof typeof TONE_LABEL]}`}
-            />
-            {label}
-          </li>
-        ))}
-      </ul>
+      {!settled && (
+        <ul
+          role="list"
+          aria-label="Significado de los colores"
+          className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-tenue"
+        >
+          {Object.entries(TONE_LABEL).map(([tone, label]) => (
+            <li key={tone} className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`size-[11px] ${TONE_COLOR[tone as keyof typeof TONE_LABEL]}`}
+              />
+              {label}
+            </li>
+          ))}
+        </ul>
+      )}
     </Page>
   );
 }
 
-function totalLabel({ filtered, items }: DebtList): string {
+function totalLabel({ filtered, items }: DebtList, settled: boolean): string {
+  if (settled) return "Saldo de tus deudas liquidadas";
   if (!filtered) return "Total de tus deudas";
   if (items.length === 1) return "Total de la deuda filtrada";
   return `Total de las ${items.length || ""} deudas filtradas`.replace("  ", " ");
 }
 
-function NoMatches({ dimmed, onClear }: { dimmed: boolean; onClear: () => void }) {
+type EmptyListProps = {
+  title: string;
+  text: string;
+  action: string;
+  dimmed: boolean;
+  onAction: () => void;
+};
+
+function EmptyList({ title, text, action, dimmed, onAction }: EmptyListProps) {
   return (
     <section className={`max-w-[520px] py-10 md:py-14 ${dimmed ? "opacity-40" : ""}`}>
       <h2 className="text-[clamp(1.625rem,2.8vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.03em]">
-        Ninguna deuda coincide
+        {title}
       </h2>
-      <p className="mt-3 mb-6 text-[1.0625rem] text-tenue">
-        Prueba con otra palabra o quita los filtros para ver todas.
-      </p>
-      <Button onClick={onClear}>Quitar filtros</Button>
+      <p className="mt-3 mb-6 text-[1.0625rem] text-tenue">{text}</p>
+      <Button onClick={onAction}>{action}</Button>
     </section>
   );
 }
