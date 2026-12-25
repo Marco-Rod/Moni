@@ -22,16 +22,20 @@ const debt = (fields: Partial<Debt>): Debt => ({
   ...fields,
 });
 
-const list = (items: Debt[], total = "0.00"): DebtList => ({
+const list = (items: Debt[], total = "0.00", fields: Partial<DebtList> = {}): DebtList => ({
   items,
   total,
   filtered: false,
   has_debts: items.length > 0,
+  ...fields,
 });
 
-function show(debts: () => Response | Promise<Response>, institutions = () => Response.json([])) {
+function show(
+  debts: (params: string) => Response | Promise<Response>,
+  institutions = () => Response.json([]),
+) {
   vi.stubGlobal("fetch", (url: string) =>
-    Promise.resolve(url === "/api/debts" ? debts() : institutions()),
+    Promise.resolve(url.startsWith("/api/debts") ? debts(url.split("?")[1] ?? "") : institutions()),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const refresh = () => act(() => client.refetchQueries({ queryKey: ["debts"] }));
@@ -162,4 +166,79 @@ test("si la API falla, lo explica y permite reintentar", async () => {
   expect(document.activeElement).toBe(button);
   finish(Response.json(list([debt({})])));
   expect(await rows()).toHaveLength(1);
+});
+
+test("busca, filtra y ordena con la API, todo combinado", async () => {
+  const asked: string[] = [];
+  const all = [
+    debt({ id: "1" }),
+    debt({ id: "2", creditor: "mama", custom_creditor_name: "mama" }),
+    debt({ id: "3", creditor: "Nubank", creditor_id: "banco", custom_creditor_name: null }),
+  ];
+  show((params) => {
+    asked.push(params);
+    return Response.json(
+      params ? list([all[2]], "77.00", { filtered: true }) : list(all, "300.00"),
+    );
+  });
+  await rows();
+  const creditor = screen.getByRole("combobox", { name: "Acreedor" });
+  expect([...creditor.children].map((option) => option.textContent)).toEqual([
+    "Acreedor: todos",
+    "Mamá",
+    "Nubank",
+  ]);
+  fireEvent.change(creditor, { target: { value: "creditor_id=banco" } });
+  fireEvent.click(screen.getByRole("button", { name: "Vencidas" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Orden" }), {
+    target: { value: "balance_desc" },
+  });
+  const search = screen.getByRole("searchbox", { name: "Buscar deudas" });
+  for (const value of ["t", "ta", " tarjeta & más "])
+    fireEvent.change(search, { target: { value } });
+
+  await vi.waitFor(() =>
+    expect(Object.fromEntries(new URLSearchParams(asked.at(-1)))).toEqual({
+      creditor_id: "banco",
+      search: "tarjeta & más",
+      status: "overdue",
+      sort: "balance_desc",
+    }),
+  );
+  // Las teclas intermedias no consultan la API.
+  expect(asked.some((params) => /search=ta?(&|$)/.test(params))).toBe(false);
+  expect(await screen.findByText("Total de la deuda filtrada")).toBeTruthy();
+  expect(screen.getByText("$77.00")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Vencidas" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+});
+
+test("sin coincidencias, lo dice y permite quitar los filtros", async () => {
+  show((params) =>
+    Response.json(
+      params ? list([], "0.00", { filtered: true, has_debts: true }) : list([debt({})]),
+    ),
+  );
+  await rows();
+  fireEvent.click(screen.getByRole("button", { name: "Vencidas" }));
+  expect(await screen.findByText("Ninguna deuda coincide")).toBeTruthy();
+  expect(screen.getByText("Total de las deudas filtradas")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));
+  expect(await rows()).toHaveLength(1);
+  expect(screen.getByText("Total de tus deudas")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("searchbox"));
+});
+
+test("si falla un filtro, no muestra un total que no corresponde", async () => {
+  show((params) =>
+    params ? new Response(null, { status: 502 }) : Response.json(list([debt({})], "300.00")),
+  );
+  await rows();
+  fireEvent.click(screen.getByRole("button", { name: "Vencidas" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("esta búsqueda");
+  expect(screen.queryByText("$300.00")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Todas" }));
+  expect(await screen.findByText("$300.00")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

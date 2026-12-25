@@ -1,10 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { api } from "../lib/api";
 import type { DebtList, Institution } from "../lib/debts";
 
-export function useDebts() {
-  return useQuery({ queryKey: ["debts"], queryFn: () => api<DebtList>("/debts") });
+/** `params` sale de `toParams`. Mientras llega otra consulta, se conserva el resultado anterior. */
+export function useDebts(params = "") {
+  return useQuery({
+    queryKey: ["debts", params],
+    queryFn: () => api<DebtList>(params ? `/debts?${params}` : "/debts"),
+    placeholderData: keepPreviousData,
+    // Evita repetir la consulta cuando la lista y sus filtros se montan juntos.
+    staleTime: 1000,
+  });
 }
 
 /** El catálogo es fijo: basta con pedirlo una vez por sesión. */

@@ -20,6 +20,7 @@ export function DebtWall({ debts, toneOf, highlighted }: Props) {
       data-testid="franja"
       className="flex h-3 gap-[3px] overflow-hidden rounded-[3px] md:h-auto md:min-h-screen md:w-[clamp(190px,20.4vw,280px)] md:flex-none md:flex-col md:gap-1 md:rounded-none"
     >
+      {debts.length === 0 && <div className="flex-1 bg-panel-alto" />}
       {debts.map((debt) => (
         <div
           key={debt.id}

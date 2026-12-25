@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
+import { DebtFilters } from "../components/DebtFilters";
 import { DebtRow } from "../components/DebtRow";
 import { DebtWall } from "../components/DebtWall";
 import { TONE_COLOR, TONE_LABEL } from "../components/tones";
+import { useDebounced } from "../hooks/useDebounced";
 import { useDebts, useInstitutions } from "../hooks/useDebts";
 import { type Debt, type DebtList, debtTone } from "../lib/debts";
+import { creditorOptions, type Filters, NO_FILTERS, toParams } from "../lib/filters";
 import { formatMoney } from "../lib/money";
 
 export function DebtsPage() {
@@ -12,14 +15,7 @@ export function DebtsPage() {
 
   const retry = <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />;
 
-  if (debts.data?.has_debts) {
-    return (
-      <DebtsOverview
-        list={debts.data}
-        notice={debts.isError && <StaleNotice>{retry}</StaleNotice>}
-      />
-    );
-  }
+  if (debts.data?.has_debts) return <DebtsOverview all={debts.data} />;
   return (
     <Page>
       {debts.data && !debts.isError ? (
@@ -40,7 +36,15 @@ export function DebtsPage() {
   );
 }
 
-function DebtsOverview({ list, notice }: { list: DebtList; notice: React.ReactNode }) {
+/** `all` son todas las deudas, sin filtrar: de ahí salen los acreedores que se pueden elegir. */
+function DebtsOverview({ all }: { all: DebtList }) {
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
+  const search = useDebounced(filters.search);
+  const debts = useDebts(toParams({ ...filters, search }));
+  const list = debts.data;
+  const searchRef = useRef<HTMLInputElement>(null);
+  const creditors = useMemo(() => creditorOptions(all.items), [all.items]);
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(
@@ -48,20 +52,48 @@ function DebtsOverview({ list, notice }: { list: DebtList; notice: React.ReactNo
     [institutions.data],
   );
   const toneOf = (debt: Debt) => debtTone(debt, kinds);
-  const wall = <DebtWall debts={list.items} toneOf={toneOf} highlighted={highlighted} />;
+  const wall = <DebtWall debts={list?.items ?? []} toneOf={toneOf} highlighted={highlighted} />;
+  const failed = debts.isError || (!list && debts.errorUpdateCount > 0);
 
   return (
     <Page wall={wall}>
-      {notice}
-      <h1 className="text-tenue">Total de tus deudas</h1>
-      <p className="mt-0.5 text-[clamp(min(1.625rem,12vw),8.4vw,3.875rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere md:text-[clamp(2.1875rem,4.8vw,3.875rem)]">
-        {formatMoney(list.total)}
-      </p>
-      <ul role="list" aria-label="Deudas" className="mt-6 flex flex-col gap-2">
-        {list.items.map((debt) => (
-          <DebtRow key={debt.id} debt={debt} tone={toneOf(debt)} onHighlight={setHighlighted} />
-        ))}
-      </ul>
+      {failed && (
+        <ErrorNotice
+          text={
+            list
+              ? "No pudimos actualizar tus deudas. Estos datos pueden no estar al día."
+              : "No pudimos consultar tus deudas con esta búsqueda."
+          }
+        >
+          <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />
+        </ErrorNotice>
+      )}
+      <div aria-live="polite" aria-atomic="true">
+        <h1 className="text-tenue">{list ? totalLabel(list) : "Total no disponible"}</h1>
+        <p className="mt-0.5 text-[clamp(min(1.625rem,12vw),8.4vw,3.875rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere md:text-[clamp(2.1875rem,4.8vw,3.875rem)]">
+          {list ? formatMoney(list.total) : "—"}
+        </p>
+      </div>
+      <DebtFilters
+        filters={filters}
+        creditors={creditors}
+        searchRef={searchRef}
+        onChange={change}
+      />
+      {list?.items.length === 0 ? (
+        <NoMatches
+          onClear={() => {
+            change({ search: "", status: "", creditor: "" });
+            searchRef.current?.focus();
+          }}
+        />
+      ) : (
+        <ul role="list" aria-label="Deudas" className="mt-6 flex flex-col gap-2">
+          {list?.items.map((debt) => (
+            <DebtRow key={debt.id} debt={debt} tone={toneOf(debt)} onHighlight={setHighlighted} />
+          ))}
+        </ul>
+      )}
       <ul
         role="list"
         aria-label="Significado de los colores"
@@ -78,6 +110,26 @@ function DebtsOverview({ list, notice }: { list: DebtList; notice: React.ReactNo
         ))}
       </ul>
     </Page>
+  );
+}
+
+function totalLabel({ filtered, items }: DebtList): string {
+  if (!filtered) return "Total de tus deudas";
+  if (items.length === 1) return "Total de la deuda filtrada";
+  return `Total de las ${items.length || ""} deudas filtradas`.replace("  ", " ");
+}
+
+function NoMatches({ onClear }: { onClear: () => void }) {
+  return (
+    <section className="max-w-[520px] py-10 md:py-14">
+      <h2 className="text-[clamp(1.625rem,2.8vw,2.25rem)] leading-[1.1] font-bold tracking-[-0.03em]">
+        Ninguna deuda coincide
+      </h2>
+      <p className="mt-3 mb-6 text-[1.0625rem] text-tenue">
+        Prueba con otra palabra o quita los filtros para ver todas.
+      </p>
+      <Button onClick={onClear}>Quitar filtros</Button>
+    </section>
   );
 }
 
@@ -104,24 +156,29 @@ function Page({ wall, children }: { wall?: React.ReactNode; children: React.Reac
 /** Sigue montado mientras reintenta, para no perder el foco del teclado. */
 function RetryButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      aria-disabled={busy}
-      onClick={() => !busy && onClick()}
-      className="min-h-11 cursor-pointer rounded-[5px] border border-linea-fuerte bg-boton px-5 text-base font-semibold text-texto"
-    >
+    <Button aria-disabled={busy} onClick={() => !busy && onClick()}>
       {busy ? "Reintentando…" : "Reintentar"}
-    </button>
+    </Button>
   );
 }
 
-function StaleNotice({ children }: { children: React.ReactNode }) {
+function Button(props: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className="min-h-11 cursor-pointer rounded-[5px] border border-linea-fuerte bg-boton px-5 text-base font-semibold text-texto"
+      {...props}
+    />
+  );
+}
+
+function ErrorNotice({ text, children }: { text: string; children: React.ReactNode }) {
   return (
     <div
       role="alert"
       className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-vencida bg-panel-alto px-4 py-3"
     >
-      <p>No pudimos actualizar tus deudas. Estos datos pueden no estar al día.</p>
+      <p>{text}</p>
       {children}
     </div>
   );
