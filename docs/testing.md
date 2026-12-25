@@ -2,7 +2,17 @@
 
 Las pruebas que necesitan base de datos usan un PostgreSQL propio, el proyecto Compose `moni-test`. No comparte volumen, red, bases ni credenciales con desarrollo, y no publica puertos.
 
-> Estado: el clúster, sus roles y permisos están listos. Las pruebas de integración y de migraciones todavía no existen (issue #4).
+## Tipos de prueba
+
+| Carpeta en `backend/tests/` | Comando | Necesita |
+|---|---|---|
+| `unit/` | `make test-unit` | Nada: ni PostgreSQL ni variables |
+| `integration/` | `make test-integration` | Clúster de pruebas, con el rol `moni_test` |
+| `migrations/` | `make test-migrations` | Clúster de pruebas, con el rol `moni_test_admin` |
+
+`make check` corre las validaciones rápidas y las unitarias. `make check-full` agrega integración y migraciones. `pytest` a secas, como en el CI, corre solo las unitarias.
+
+Sin el entorno configurado, las pruebas de integración y migraciones fallan; no se omiten.
 
 ## Primera vez
 
@@ -46,9 +56,16 @@ Cada base guarda en `moni_test_env.marker` el `TEST_ENV_ID` y el `system_identif
 
 Si cambias `TEST_ENV_ID` a propósito, ejecuta `make test-db-reset CONFIRM=moni-test`. Si cambias `TEST_BOOTSTRAP_PASSWORD`, también: PostgreSQL solo la lee al crear el volumen.
 
+## Escribir pruebas
+
+- **Integración:** usa los fixtures `session` o `client`. Cada prueba corre en una transacción que se revierte al terminar, aunque el código haga `commit()`. No uses `drop_all()`.
+- **Migraciones:** usa `temporary_engine`, que entrega una base recién creada, y pasa la conexión a Alembic con `config.attributes["connection"]`.
+
+`moni_test` aún no tiene tablas, así que el aislamiento sobre tablas reales y el ciclo completo de migraciones están pendientes (issue #6 y siguientes).
+
 ## Bases temporales huérfanas
 
-Si `test-db-init` o una prueba se interrumpe, puede quedar una base `moni_test_tmp_*`. No se borra automáticamente. Para verlas:
+Si `test-db-init` o una prueba se interrumpe, puede quedar una base `moni_test_tmp_*`. Tampoco se borra una base si antes no se confirman su nombre, propietario, marcador y clúster. Para verlas:
 
 ```bash
 docker compose -p moni-test -f docker-compose.test.yml --env-file .env.test exec db_test psql -U moni_test_bootstrap -d postgres -c "\\l moni_test_tmp_*"

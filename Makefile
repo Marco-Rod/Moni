@@ -1,4 +1,4 @@
-.PHONY: help up down logs build test test-unit lint fmt typecheck front-check check migrate migration psql pull-models \
+.PHONY: help up down logs build test test-unit test-integration test-migrations lint fmt typecheck front-check check check-full migrate migration psql pull-models \
 	test-db-up test-db-init test-db-status test-db-down test-db-reset
 
 # Las validaciones rápidas no levantan PostgreSQL. Con LOCAL=1 tampoco usan Docker:
@@ -15,7 +15,7 @@ endif
 TEST_COMPOSE = docker compose -p moni-test -f docker-compose.test.yml --env-file .env.test
 
 help:            ## Lista de comandos
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-15s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-16s %s\n", $$1, $$2}'
 
 up:              ## Levanta todos los servicios
 	docker compose up -d --build
@@ -29,10 +29,16 @@ logs:            ## Logs de la API
 build:           ## Reconstruye imágenes
 	docker compose build
 
-test: test-unit  ## Suite completa (por ahora, solo unitarias)
+test: test-unit test-integration test-migrations  ## Suite completa (requiere el entorno de pruebas)
 
 test-unit:       ## Pruebas unitarias, sin PostgreSQL
 	$(API_RUN) pytest tests/unit
+
+test-integration: ## Pruebas de integración, con el PostgreSQL de pruebas
+	$(TEST_COMPOSE) run --rm --build api_test pytest tests/integration
+
+test-migrations: ## Pruebas de migraciones, en bases temporales
+	$(TEST_COMPOSE) run --rm --build api_migrations pytest tests/migrations
 
 lint:            ## ruff (lint + formato en modo check)
 	$(API_RUN) sh -c "ruff check . && ruff format --check ."
@@ -47,6 +53,8 @@ front-check:     ## Typecheck + build del frontend
 	$(WEB_RUN) sh -c "npm run typecheck && npm run build"
 
 check: lint typecheck test-unit front-check  ## Validaciones rápidas, sin PostgreSQL (LOCAL=1: sin Docker)
+
+check-full: check test-integration test-migrations  ## check + integración + migraciones
 
 migrate:         ## Aplica migraciones
 	docker compose run --rm api alembic upgrade head
