@@ -30,11 +30,12 @@ Consulta los archivos actuales del repositorio y los documentos de arquitectura 
 | Comando | Qué hace |
 |---|---|
 | `make up` / `make down` | Levanta / detiene servicios |
-| `make test` | pytest con Postgres real |
+| `make test-unit` | Pruebas unitarias, sin PostgreSQL |
+| `make test` | Suite completa (por ahora, solo unitarias) |
 | `make lint` / `make fmt` | ruff check+format / autoformato |
 | `make typecheck` | mypy estricto (backend) |
 | `make front-check` | typecheck + build del frontend |
-| `make check` | lint + typecheck + test + front-check (lo mismo que el CI) |
+| `make check` | lint + typecheck + test-unit + front-check, sin PostgreSQL (`LOCAL=1`: sin Docker) |
 | `make migration m="..."` | Genera migración Alembic |
 | `make migrate` | Aplica migraciones |
 

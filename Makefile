@@ -1,4 +1,14 @@
-.PHONY: help up down logs build test lint fmt typecheck front-check check migrate migration psql pull-models
+.PHONY: help up down logs build test test-unit lint fmt typecheck front-check check migrate migration psql pull-models
+
+# Las validaciones rápidas no levantan PostgreSQL. Con LOCAL=1 tampoco usan Docker:
+# requiere Python 3.12 con `pip install -e "backend[dev]"` y `npm ci` en frontend/.
+ifeq ($(LOCAL),1)
+API_RUN = cd backend &&
+WEB_RUN = cd frontend &&
+else
+API_RUN = docker compose run --rm --no-deps api
+WEB_RUN = docker compose run --rm --no-deps web
+endif
 
 help:            ## Lista de comandos
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
@@ -15,22 +25,24 @@ logs:            ## Logs de la API
 build:           ## Reconstruye imágenes
 	docker compose build
 
-test:            ## Corre pytest (con Postgres real)
-	docker compose run --rm api pytest
+test: test-unit  ## Suite completa (por ahora, solo unitarias)
+
+test-unit:       ## Pruebas unitarias, sin PostgreSQL
+	$(API_RUN) pytest tests/unit
 
 lint:            ## ruff (lint + formato en modo check)
-	docker compose run --rm api sh -c "ruff check . && ruff format --check ."
+	$(API_RUN) sh -c "ruff check . && ruff format --check ."
 
 fmt:             ## Formatea el código
-	docker compose run --rm api sh -c "ruff check --fix . && ruff format ."
+	$(API_RUN) sh -c "ruff check --fix . && ruff format ."
 
 typecheck:       ## mypy
-	docker compose run --rm api mypy app
+	$(API_RUN) mypy app
 
 front-check:     ## Typecheck + build del frontend
-	docker compose run --rm web sh -c "npm run typecheck && npm run build"
+	$(WEB_RUN) sh -c "npm run typecheck && npm run build"
 
-check: lint typecheck test front-check  ## Todo lo que corre el CI
+check: lint typecheck test-unit front-check  ## Validaciones rápidas, sin PostgreSQL (LOCAL=1: sin Docker)
 
 migrate:         ## Aplica migraciones
 	docker compose run --rm api alembic upgrade head
