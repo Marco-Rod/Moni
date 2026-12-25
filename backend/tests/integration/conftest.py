@@ -1,7 +1,9 @@
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, create_engine
 from sqlalchemy.orm import Session
@@ -15,16 +17,19 @@ from tests.support.database import (
     integration_config,
     rolled_back_session,
     verify_identity,
+    verify_schema,
 )
 
 
 @pytest.fixture(scope="session")
 def engine() -> Iterator[Engine]:
     url, env_id = integration_config(os.environ, settings.database_url)
+    head = ScriptDirectory(str(Path(__file__).parents[2] / "alembic")).get_current_head()
     engine = create_engine(url)
     try:
         with engine.connect() as connection:
             verify_identity(connection, NORMAL_USER, NORMAL_DATABASE, env_id)
+            verify_schema(connection, head)
         yield engine
     finally:
         engine.dispose()
