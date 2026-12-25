@@ -13,14 +13,14 @@ fi
 
 mkdir -p backups
 file="backups/${1:-moni}-$(date +%Y%m%d-%H%M%S).dump"
-if [ -e "$file" ]; then
-  echo "$file ya existe. Vuelve a intentarlo en un segundo." >&2
-  exit 1
-fi
 # Con otro nombre hasta comprobarla: una copia interrumpida no debe parecer válida.
-partial="$file.incompleta"
+partial="$file.$$.incompleta"
 trap 'rm -f "$partial"' EXIT
 db 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$partial"
 db 'pg_restore --file=/dev/null' < "$partial"
-mv "$partial" "$file"
+mv -n "$partial" "$file" || true
+if [ -e "$partial" ]; then
+  echo "$file ya existe. Vuelve a intentarlo en un segundo." >&2
+  exit 1
+fi
 echo "Copia guardada: $file"

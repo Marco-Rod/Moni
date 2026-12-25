@@ -50,6 +50,7 @@ make restore FILE=backups/moni-<fecha>.dump CONFIRM=moni  # reemplaza los datos 
 ```
 
 - `restore` guarda antes una copia de lo que tienes. Si algo falla, tus datos no cambian.
+- Para volver atrás después de un `git pull`, regresa también al código anterior: una copia no funciona con una versión de Moni más vieja que ella, y `make migrate` aplicaría otra vez los cambios.
 - Las copias no van cifradas ni salen de tu equipo. Guarda alguna en otro disco: si el equipo falla, se pierden con él.
 - No se borran solas; elimina las que ya no necesites.
 
