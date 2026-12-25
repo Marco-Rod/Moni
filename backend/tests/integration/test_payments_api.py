@@ -108,11 +108,21 @@ def test_repetir_la_peticion_no_abona_dos_veces(client: TestClient, debt: str) -
     assert again.json() == first.json()
     assert len(client.get(f"{debt}/payments").json()["items"]) == 1
 
-    changed = pay(client, debt, "300", request_id=request_id)
-    assert changed.status_code == 409
-    assert "ya se había guardado con otros datos" in changed.json()["detail"]
+    for fields in ({"amount": "300"}, {"paid_on": "2026-12-19"}, {"notes": "Otra"}):
+        changed = pay(client, debt, **{"amount": "2000", **fields}, request_id=request_id)
+        assert changed.status_code == 409
+        assert "ya se había guardado con otros datos" in changed.json()["detail"]
     # El mismo identificador en otra deuda es otro abono.
     assert pay(client, add(client, "50"), "50", request_id=request_id).status_code == 201
+
+
+def test_repetir_la_peticion_no_revive_un_abono_eliminado(client: TestClient, debt: str) -> None:
+    request_id = str(uuid.uuid4())
+    client.delete(saved(client, debt, "500", request_id=request_id))
+    response = pay(client, debt, "500", request_id=request_id)
+    assert response.status_code == 409
+    assert "después se eliminó" in response.json()["detail"]
+    assert balance(client, debt) == "2000.00"
 
 
 def test_corregir_ajusta_el_saldo_y_guarda_lo_anterior(

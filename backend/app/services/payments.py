@@ -43,6 +43,13 @@ def create_payment(
                 "Este abono ya se había guardado con otros datos. Corrígelo desde el historial."
             )
         return repeated, debt
+    deleted = select(DebtPaymentChange.id).where(
+        DebtPaymentChange.debt_id == debt.id,
+        DebtPaymentChange.request_id == values["request_id"],
+        DebtPaymentChange.change == PaymentChange.DELETED,
+    )
+    if db.scalar(deleted):
+        raise ConflictError("Este abono ya se había guardado y después se eliminó.")
     if debt.current_balance == 0:
         raise ConflictError("Esta deuda ya está liquidada.")
     payment = DebtPayment(debt_id=debt.id, **values)
@@ -118,6 +125,7 @@ def _trace(payment: DebtPayment, change: PaymentChange) -> DebtPaymentChange:
     return DebtPaymentChange(
         debt_id=payment.debt_id,
         payment_id=payment.id,
+        request_id=payment.request_id,
         change=change,
         amount=payment.amount,
         paid_on=payment.paid_on,
@@ -126,7 +134,8 @@ def _trace(payment: DebtPayment, change: PaymentChange) -> DebtPaymentChange:
 
 
 def _save(db: Session, payment: DebtPayment, debt: Debt) -> tuple[DebtPayment, Debt]:
-    db.commit()
+    db.flush()
     db.refresh(payment)  # Importes con la escala de la base.
     db.refresh(debt)
+    db.commit()  # Al final: después de confirmar, otra petición podría eliminarlos.
     return payment, debt

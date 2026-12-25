@@ -60,6 +60,7 @@ def upgrade() -> None:
         "debt_payment_changes",
         sa.Column("debt_id", sa.UUID(), nullable=False),
         sa.Column("payment_id", sa.UUID(), nullable=False),
+        sa.Column("request_id", sa.UUID(), nullable=False),
         sa.Column("change", sa.String(20), nullable=False),
         sa.Column("amount", sa.Numeric(14, 2), nullable=False),
         sa.Column("paid_on", sa.Date(), nullable=False),

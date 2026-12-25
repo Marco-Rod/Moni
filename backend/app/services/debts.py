@@ -40,8 +40,9 @@ def delete_debt(db: Session, user_id: uuid.UUID, debt_id: uuid.UUID) -> None:
 
 
 def _save(db: Session, debt: Debt) -> Debt:
-    db.commit()
+    db.flush()
     db.refresh(debt)  # Importes con la escala de la base y acreedor actualizado.
+    db.commit()  # Al final: después de confirmar, otra petición podría eliminarla.
     return debt
 
 

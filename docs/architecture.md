@@ -31,7 +31,7 @@
 `/debts/{id}/payments` permite consultar y registrar; `/debts/{id}/payments/{payment_id}`, corregir (`PATCH`) y eliminar (`DELETE`).
 
 - Registrar y corregir devuelven el abono y la deuda con su saldo nuevo.
-- `request_id` es obligatorio al registrar. Repetir la petición devuelve el mismo abono; con otros datos, responde `409`.
+- `request_id` es obligatorio al registrar. Repetir la petición devuelve el mismo abono; con otros datos, o si el abono ya se eliminó, responde `409`.
 - Reglas y decisiones: [especificación](specs/debt-mvp-02-payments.md) y [ADR-0009](decisions/0009-debt-payments.md), que se integran en #42.
 
 ## Flujo del asistente (fase 3+)

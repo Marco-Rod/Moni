@@ -170,6 +170,8 @@ class DebtPaymentChange(Base, IdMixin):
     )
     # Sin llave foránea: el rastro permanece aunque el abono se elimine.
     payment_id: Mapped[uuid.UUID]
+    # Para que repetir la petición no reviva un abono eliminado.
+    request_id: Mapped[uuid.UUID]
     change: Mapped[PaymentChange] = mapped_column(_enum(PaymentChange))
     amount: Mapped[Decimal] = mapped_column(MONEY)
     paid_on: Mapped[date] = mapped_column(Date)

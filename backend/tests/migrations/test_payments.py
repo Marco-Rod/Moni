@@ -96,6 +96,23 @@ def test_editar_la_deuda_mientras_se_abona_no_pierde_el_abono(engine: Engine) ->
     assert state(engine) == (Decimal(70), Decimal(30))
 
 
+def test_un_cambio_guardado_no_falla_si_eliminan_la_deuda_enseguida(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with Session(engine) as session, engine.connect() as other:
+        commit = session.commit
+
+        def commit_and_delete() -> None:
+            commit()
+            other.execute(text("DELETE FROM debts"))
+            other.commit()
+
+        monkeypatch.setattr(session, "commit", commit_and_delete)
+        session.expire_on_commit = False
+        payment, debt = pay(session, "30")
+        assert (payment.amount, debt.current_balance) == (30, 70)
+
+
 def test_eliminar_el_mismo_abono_dos_veces_lo_devuelve_una(engine: Engine) -> None:
     with Session(engine) as session:
         payment = pay(session, "30")[0].id
