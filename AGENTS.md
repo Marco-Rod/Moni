@@ -7,7 +7,7 @@ Moni es una aplicación personal de finanzas con un asistente de IA local. El pu
 
 ## Fuente de verdad del producto
 - `docs/README.md`: índice y reglas de documentación.
-- `docs/product/`: visión, alcance y backlog priorizado.
+- `docs/product/`: visión ([`vision.md`](docs/product/vision.md)), alcance y backlog priorizado.
 - `docs/specs/`: requisitos y escenarios.
 - `docs/architecture/`: diseño conceptual y restricciones técnicas.
 - `docs/decisions/`: decisiones registradas (ADRs).
