@@ -6,6 +6,7 @@ type Props = {
   debts: Debt[];
   toneOf: (debt: Debt) => DebtTone;
   highlighted: string | null;
+  dimmed: boolean;
 };
 
 /**
@@ -13,7 +14,7 @@ type Props = {
  * navegador reparte el espacio: aquí no se calcula nada. Repite lo que dice la lista, así que
  * los lectores de pantalla la omiten.
  */
-export function DebtWall({ debts, toneOf, highlighted }: Props) {
+export function DebtWall({ debts, toneOf, highlighted, dimmed }: Props) {
   return (
     <div
       aria-hidden="true"
@@ -25,7 +26,7 @@ export function DebtWall({ debts, toneOf, highlighted }: Props) {
         <div
           key={debt.id}
           style={{ flexGrow: debt.current_balance }}
-          className={`@container-size min-w-2 basis-0 overflow-hidden text-fondo transition-opacity md:min-h-9 ${TONE_COLOR[toneOf(debt)]} ${highlighted && highlighted !== debt.id ? "opacity-30" : ""}`}
+          className={`@container-size min-w-2 basis-0 overflow-hidden text-fondo transition-opacity md:min-h-9 ${TONE_COLOR[toneOf(debt)]} ${dimmed || (highlighted && highlighted !== debt.id) ? "opacity-30" : ""}`}
         >
           <div className="hidden h-full flex-col justify-between px-4 py-1.5 leading-tight md:flex">
             <span className="truncate font-semibold">{debt.creditor}</span>

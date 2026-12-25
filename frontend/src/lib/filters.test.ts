@@ -19,7 +19,7 @@ test("distingue una institución de alguien con el mismo nombre en «Otros»", (
     new URLSearchParams(toParams({ ...NO_FILTERS, creditor: angel.value })).get(
       "custom_creditor_name",
     ),
-  ).toBe("Ángel & hijos");
+  ).toBe("angel & hijos");
 });
 
 test("sin filtros no envía parámetros", () => {

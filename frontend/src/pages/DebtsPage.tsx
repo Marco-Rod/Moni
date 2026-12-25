@@ -40,11 +40,21 @@ export function DebtsPage() {
 function DebtsOverview({ all }: { all: DebtList }) {
   const [filters, setFilters] = useState(NO_FILTERS);
   const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
-  const search = useDebounced(filters.search);
-  const debts = useDebts(toParams({ ...filters, search }));
-  const list = debts.data;
   const searchRef = useRef<HTMLInputElement>(null);
   const creditors = useMemo(() => creditorOptions(all.items), [all.items]);
+  // Si el acreedor elegido ya no tiene deudas, deja de filtrar.
+  const creditor = creditors.some((o) => o.value === filters.creditor) ? filters.creditor : "";
+  const typed = useDebounced(filters.search);
+  const search = filters.search.trim() ? typed : "";
+
+  const debts = useDebts(toParams({ ...filters, creditor, search }));
+  const missing = !debts.data || debts.isPlaceholderData;
+  const failed = debts.isError || (missing && debts.errorUpdateCount > 0);
+  // Los datos provisionales son de la consulta anterior: tras un fallo no se muestran, y si la
+  // respuesta tarda, se marcan como pendientes.
+  const list = failed && missing ? undefined : debts.data;
+  const updating = !failed && (missing || search.trim() !== filters.search.trim());
+  const pending = useDebounced(updating, 300) && updating;
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(
@@ -52,8 +62,14 @@ function DebtsOverview({ all }: { all: DebtList }) {
     [institutions.data],
   );
   const toneOf = (debt: Debt) => debtTone(debt, kinds);
-  const wall = <DebtWall debts={list?.items ?? []} toneOf={toneOf} highlighted={highlighted} />;
-  const failed = debts.isError || (!list && debts.errorUpdateCount > 0);
+  const wall = (
+    <DebtWall
+      debts={list?.items ?? []}
+      toneOf={toneOf}
+      highlighted={highlighted}
+      dimmed={pending}
+    />
+  );
 
   return (
     <Page wall={wall}>
@@ -68,14 +84,19 @@ function DebtsOverview({ all }: { all: DebtList }) {
           <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />
         </ErrorNotice>
       )}
-      <div aria-live="polite" aria-atomic="true">
-        <h1 className="text-tenue">{list ? totalLabel(list) : "Total no disponible"}</h1>
-        <p className="mt-0.5 text-[clamp(min(1.625rem,12vw),8.4vw,3.875rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere md:text-[clamp(2.1875rem,4.8vw,3.875rem)]">
+      <div aria-live="polite" aria-atomic="true" aria-busy={pending}>
+        <h1 className="text-tenue">
+          {pending ? "Actualizando…" : list ? totalLabel(list) : "Total no disponible"}
+        </h1>
+        <p
+          className={`mt-0.5 text-[clamp(min(1.625rem,12vw),8.4vw,3.875rem)] leading-[1.15] font-bold tracking-[-0.022em] wrap-anywhere md:text-[clamp(2.1875rem,4.8vw,3.875rem)] ${pending ? "opacity-40" : ""}`}
+        >
           {list ? formatMoney(list.total) : "—"}
         </p>
+        {list?.items.length === 0 && <p className="sr-only">Ninguna deuda coincide.</p>}
       </div>
       <DebtFilters
-        filters={filters}
+        filters={{ ...filters, creditor }}
         creditors={creditors}
         searchRef={searchRef}
         onChange={change}
@@ -88,7 +109,12 @@ function DebtsOverview({ all }: { all: DebtList }) {
           }}
         />
       ) : (
-        <ul role="list" aria-label="Deudas" className="mt-6 flex flex-col gap-2">
+        <ul
+          role="list"
+          aria-label="Deudas"
+          aria-busy={pending}
+          className={`mt-6 flex flex-col gap-2 ${pending ? "opacity-40" : ""}`}
+        >
           {list?.items.map((debt) => (
             <DebtRow key={debt.id} debt={debt} tone={toneOf(debt)} onHighlight={setHighlighted} />
           ))}
