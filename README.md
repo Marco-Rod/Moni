@@ -11,8 +11,7 @@ FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL 16 + pgvector · Ollama · Dock
 ```bash
 cp .env.example .env      # cambia POSTGRES_PASSWORD (y DATABASE_URL en consecuencia)
 make up                   # db + api + ollama
-make migration m="initial schema"   # primera vez: genera la migración inicial
-make migrate
+make migrate              # crea o actualiza las tablas
 make pull-models          # descarga modelos de Ollama
 curl localhost:8000/health
 ```

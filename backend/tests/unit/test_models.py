@@ -10,8 +10,7 @@ from app.models import Base
         ("categories", "ck_categories_flowkind"),
         ("transactions", "ck_transactions_flowkind"),
         ("transactions", "ck_transactions_nature"),
-        ("debts", "ck_debts_creditortype"),
-        ("debts", "ck_debts_debtstatus"),
+        ("creditor_institutions", "ck_creditor_institutions_institutionkind"),
     ],
 )
 def test_enums_tienen_check_en_bd(table: str, constraint: str) -> None:

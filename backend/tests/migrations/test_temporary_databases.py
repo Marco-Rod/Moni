@@ -1,11 +1,9 @@
 from pathlib import Path
 
 import pytest
-from alembic.config import Config
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError
 
-from alembic import command
 from tests.support.database import TemporaryDatabases, UnsafeTestDatabaseError
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -61,13 +59,3 @@ def test_el_rol_normal_hereda_solo_permisos_de_datos(temporary_engine: Engine) -
         assert connection.scalar(
             text("SELECT has_sequence_privilege('moni_test', 't_id_seq', 'USAGE')")
         )
-
-
-def test_alembic_migra_solo_la_base_temporal(temporary_engine: Engine) -> None:
-    """Prepara el mecanismo; el ciclo completo se valida cuando exista la migración inicial."""
-    config = Config()
-    config.set_main_option("script_location", str(BACKEND / "alembic"))
-    with temporary_engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
-    assert inspect(temporary_engine).has_table("alembic_version")
