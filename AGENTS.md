@@ -44,6 +44,8 @@ Consulta los archivos actuales del repositorio y los documentos de arquitectura 
 | `make check-full` | `check` + integración + migraciones |
 | `make migration m="..."` | Genera migración Alembic |
 | `make migrate` | Aplica migraciones |
+| `make backup` | Copia los datos de desarrollo en `backups/` |
+| `make restore FILE=... CONFIRM=moni` | **Destructivo:** reemplaza los datos de desarrollo por una copia |
 
 Usa los comandos definidos en el repositorio; verifica que existan antes de depender de ellos.
 
