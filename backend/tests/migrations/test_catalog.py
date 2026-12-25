@@ -18,10 +18,10 @@ def test_catalogo_inicial(migrated_connection: Connection) -> None:
         InstitutionKind.BANK: 54,
         InstitutionKind.FINANCIAL: 8,
     }
-    assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", i.key) for i in institutions)
+    assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", i.code) for i in institutions)
     assert len({i.name for i in institutions}) == len(institutions)
     # El id forma parte del contrato: no debe cambiar entre instalaciones.
-    ids = {i.key: i.id for i in institutions}
+    ids = {i.code: i.id for i in institutions}
     assert ids["bbva-mexico"] == uuid.UUID("d68afb9d-3ec3-5ca8-a0bb-9a07c887f1a3")
 
 
@@ -33,7 +33,7 @@ def test_downgrade_no_borra_instituciones_en_uso(
     session.add(owner)
     session.flush()
     bank = session.scalars(select(CreditorInstitution.id).limit(1)).one()
-    session.add(Debt(user_id=owner.id, institution_id=bank, current_balance=1))
+    session.add(Debt(user_id=owner.id, creditor_id=bank, current_balance=1))
     session.commit()
     with pytest.raises(IntegrityError):
         command.downgrade(alembic_config, "0001")

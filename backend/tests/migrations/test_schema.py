@@ -41,7 +41,7 @@ def session(migrated_connection: Connection) -> Session:
     session.add(User(id=uuid.UUID(int=1), email="prueba@example.com", name="Prueba"))
     session.add(
         CreditorInstitution(
-            id=uuid.UUID(int=2), key="banco-prueba", name="Banco", kind=InstitutionKind.BANK
+            id=uuid.UUID(int=2), code="banco-prueba", name="Banco", kind=InstitutionKind.BANK
         )
     )
     session.flush()
@@ -55,9 +55,9 @@ def debt(**fields: object) -> Debt:
 @pytest.mark.parametrize(
     "fields",
     [
-        {"institution_id": uuid.UUID(int=2)},
-        {"custom_creditor": "Mamá"},
-        {"custom_creditor": "Mamá", "original_amount": Decimal("50.00")},
+        {"creditor_id": uuid.UUID(int=2)},
+        {"custom_creditor_name": "Mamá"},
+        {"custom_creditor_name": "Mamá", "original_amount": Decimal("50.00")},
     ],
 )
 def test_acepta_deudas_validas(session: Session, fields: dict[str, object]) -> None:
@@ -65,7 +65,7 @@ def test_acepta_deudas_validas(session: Session, fields: dict[str, object]) -> N
     session.flush()
     session.expire_all()
     saved = session.scalars(select(Debt)).one()
-    assert (saved.current_balance, saved.currency) == (Decimal("100.10"), "MXN")
+    assert saved.current_balance == Decimal("100.10")
     assert saved.original_amount == fields.get("original_amount")
 
 
@@ -75,15 +75,15 @@ def test_acepta_deudas_validas(session: Session, fields: dict[str, object]) -> N
         ({"current_balance": Decimal("0")}, "balance_positive"),
         ({"current_balance": Decimal("-1")}, "balance_positive"),
         ({"original_amount": Decimal("0")}, "original_positive"),
-        ({"custom_creditor": None}, "one_creditor"),
-        ({"institution_id": uuid.UUID(int=2)}, "one_creditor"),
-        ({"custom_creditor": ""}, "custom_creditor_not_blank"),
-        ({"custom_creditor": " \t\n"}, "custom_creditor_not_blank"),
+        ({"custom_creditor_name": None}, "one_creditor"),
+        ({"creditor_id": uuid.UUID(int=2)}, "one_creditor"),
+        ({"custom_creditor_name": ""}, "custom_creditor_name_not_blank"),
+        ({"custom_creditor_name": " \t\n"}, "custom_creditor_name_not_blank"),
     ],
 )
 def test_rechaza_deudas_invalidas(
     session: Session, fields: dict[str, object], constraint: str
 ) -> None:
-    session.add(debt(**{"custom_creditor": "Mamá", **fields}))
+    session.add(debt(**{"custom_creditor_name": "Mamá", **fields}))
     with pytest.raises(IntegrityError, match=f"ck_debts_{constraint}"):
         session.flush()

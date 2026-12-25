@@ -18,7 +18,7 @@
 - Los importes y tasas se envían y reciben como texto decimal; un número JSON se rechaza.
 
 ## Lista de deudas
-`GET /debts` acepta `search`, `institution_id`, `custom_creditor`, `status` (`active` u `overdue`) y `sort`, combinables. Devuelve las deudas, el total calculado en el backend, `filtered` y `has_debts`.
+`GET /debts` acepta `search`, `creditor_id`, `custom_creditor_name`, `status` (`active` u `overdue`) y `sort`, combinables. Devuelve las deudas, el total calculado en el backend, `filtered` y `has_debts`.
 
 - La búsqueda ignora mayúsculas y acentos.
 - «Hoy» es la fecha de Ciudad de México.

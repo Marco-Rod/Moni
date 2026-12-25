@@ -14,7 +14,6 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -100,7 +99,7 @@ class CreditorInstitution(Base, IdMixin, TimestampMixin):
 
     __tablename__ = "creditor_institutions"
 
-    key: Mapped[str] = mapped_column(String(50), unique=True)
+    code: Mapped[str] = mapped_column(String(50), unique=True)
     name: Mapped[str] = mapped_column(String(120))
     kind: Mapped[InstitutionKind] = mapped_column(_enum(InstitutionKind))
 
@@ -112,17 +111,16 @@ class Debt(Base, IdMixin, TimestampMixin):
     __table_args__ = (
         CheckConstraint("current_balance > 0", name="balance_positive"),
         CheckConstraint("original_amount > 0", name="original_positive"),
-        CheckConstraint("num_nonnulls(institution_id, custom_creditor) = 1", name="one_creditor"),
-        CheckConstraint(r"custom_creditor ~ '\S'", name="custom_creditor_not_blank"),
+        CheckConstraint("num_nonnulls(creditor_id, custom_creditor_name) = 1", name="one_creditor"),
+        CheckConstraint(r"custom_creditor_name ~ '\S'", name="custom_creditor_name_not_blank"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    institution_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("creditor_institutions.id"), index=True
+    creditor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("creditor_institutions.id", ondelete="RESTRICT"), index=True
     )
-    custom_creditor: Mapped[str | None] = mapped_column(String(120))
+    custom_creditor_name: Mapped[str | None] = mapped_column(String(120))
     current_balance: Mapped[Decimal] = mapped_column(MONEY)
-    currency: Mapped[str] = mapped_column(String(3), default="MXN")
     name: Mapped[str | None] = mapped_column(String(120))
     description: Mapped[str | None] = mapped_column(Text)
     original_amount: Mapped[Decimal | None] = mapped_column(MONEY)
@@ -135,20 +133,7 @@ class Debt(Base, IdMixin, TimestampMixin):
 
     @property
     def creditor(self) -> str:
-        return self.institution.name if self.institution else self.custom_creditor or ""
-
-
-class DebtPayment(Base, IdMixin, TimestampMixin):
-    __tablename__ = "debt_payments"
-    __table_args__ = (CheckConstraint("amount > 0", name="amount_positive"),)
-
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
-    debt_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("debts.id"), index=True
-    )
-    amount: Mapped[Decimal] = mapped_column(MONEY)
-    paid_on: Mapped[date] = mapped_column(Date)
-    notes: Mapped[str | None] = mapped_column(Text)
+        return self.institution.name if self.institution else self.custom_creditor_name or ""
 
 
 class Budget(Base, IdMixin, TimestampMixin):

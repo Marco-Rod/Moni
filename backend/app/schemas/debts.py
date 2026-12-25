@@ -14,8 +14,8 @@ class _DebtFields(BaseModel):
     # Rechaza campos desconocidos, incluidos `currency` y `user_id`.
     model_config = ConfigDict(extra="forbid")
 
-    institution_id: uuid.UUID | None = None
-    custom_creditor: Annotated[ShortText | None, EmptyToNone] = None
+    creditor_id: uuid.UUID | None = None
+    custom_creditor_name: Annotated[ShortText | None, EmptyToNone] = None
     name: Annotated[ShortText | None, EmptyToNone] = None
     description: Annotated[Text | None, EmptyToNone] = None
     original_amount: Annotated[PositiveMoney | None, EmptyToNone] = None
@@ -40,10 +40,9 @@ class DebtOut(BaseModel):
     id: uuid.UUID
     status: DebtStatus
     creditor: str
-    institution_id: uuid.UUID | None
-    custom_creditor: str | None
+    creditor_id: uuid.UUID | None
+    custom_creditor_name: str | None
     current_balance: Decimal
-    currency: str
     name: str | None
     description: str | None
     original_amount: Decimal | None
@@ -62,8 +61,8 @@ class DebtFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search: Annotated[Text | None, EmptyToNone] = None
-    institution_id: Annotated[uuid.UUID | None, EmptyToNone] = None
-    custom_creditor: Annotated[Text | None, EmptyToNone] = None
+    creditor_id: Annotated[uuid.UUID | None, EmptyToNone] = None
+    custom_creditor_name: Annotated[Text | None, EmptyToNone] = None
     status: Annotated[DebtStatus | None, EmptyToNone] = None
     sort: DebtSort = DebtSort.DEFAULT
 

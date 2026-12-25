@@ -34,14 +34,14 @@ class DebtSort(enum.StrEnum):
 @dataclass(frozen=True)
 class DebtQuery:
     search: str | None = None
-    institution_id: uuid.UUID | None = None
-    custom_creditor: str | None = None
+    creditor_id: uuid.UUID | None = None
+    custom_creditor_name: str | None = None
     status: DebtStatus | None = None
     sort: DebtSort = DebtSort.DEFAULT
 
     @property
     def is_filtered(self) -> bool:
-        return any((self.search, self.institution_id, self.custom_creditor, self.status))
+        return any((self.search, self.creditor_id, self.custom_creditor_name, self.status))
 
 
 @dataclass(frozen=True)
@@ -76,10 +76,10 @@ def select_debts(debts: Sequence[Debt], query: DebtQuery, today: date) -> DebtLi
 
 
 def _matches(debt: Debt, query: DebtQuery, today: date) -> bool:
-    if query.institution_id and debt.institution_id != query.institution_id:
+    if query.creditor_id and debt.creditor_id != query.creditor_id:
         return False
-    if query.custom_creditor and (
-        normalize(debt.custom_creditor or "") != normalize(query.custom_creditor)
+    if query.custom_creditor_name and (
+        normalize(debt.custom_creditor_name or "") != normalize(query.custom_creditor_name)
     ):
         return False
     if query.status and debt_status(debt, today) != query.status:
