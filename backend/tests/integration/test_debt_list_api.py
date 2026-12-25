@@ -23,7 +23,7 @@ def today() -> Iterator[None]:
 
 
 def add(client: TestClient, creditor: str, balance: str, due: str | None = None) -> str:
-    body = {"custom_creditor": creditor, "current_balance": balance, "due_date": due}
+    body = {"custom_creditor_name": creditor, "current_balance": balance, "due_date": due}
     return str(client.post("/debts", json=body).json()["id"])
 
 
@@ -46,7 +46,7 @@ def test_filtros_combinados(client: TestClient) -> None:
     assert (result["total"], result["filtered"]) == ("50.00", True)
     assert client.get(f"/debts/{overdue}").json()["status"] == "overdue"
     # Un filtro vacío equivale a no filtrar.
-    blank = client.get("/debts", params={"search": " ", "status": "", "institution_id": ""}).json()
+    blank = client.get("/debts", params={"search": " ", "status": "", "creditor_id": ""}).json()
     assert (len(blank["items"]), blank["filtered"]) == (3, False)
     nothing = client.get("/debts", params={"search": "nada"}).json()
     assert nothing == {**EMPTY, "filtered": True, "has_debts": True}
@@ -63,6 +63,6 @@ def test_solo_muestra_deudas_propias(client: TestClient, session: Session) -> No
     other = User(id=uuid.uuid4(), email="otra@example.com", name="Otra")
     session.add(other)
     session.flush()
-    session.add(Debt(user_id=other.id, custom_creditor="Banco", current_balance=5))
+    session.add(Debt(user_id=other.id, custom_creditor_name="Banco", current_balance=5))
     session.commit()
     assert client.get("/debts").json() == EMPTY

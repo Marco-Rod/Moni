@@ -42,29 +42,32 @@ def _save(db: Session, debt: Debt) -> Debt:
 
 
 def _apply(db: Session, debt: Debt, values: dict[str, Any]) -> None:
-    institution_id, custom_creditor = _resolve_creditor(db, debt, values)
+    creditor_id, custom_creditor_name = _resolve_creditor(db, debt, values)
     for field, value in values.items():
         setattr(debt, field, value)
-    debt.institution_id, debt.custom_creditor = institution_id, custom_creditor
+    debt.creditor_id, debt.custom_creditor_name = creditor_id, custom_creditor_name
 
 
 def _resolve_creditor(
     db: Session, debt: Debt, values: dict[str, Any]
 ) -> tuple[uuid.UUID | None, str | None]:
     """Exactamente un acreedor: el que llega reemplaza al anterior."""
-    institution_id, custom_creditor = values.get("institution_id"), values.get("custom_creditor")
-    if institution_id and custom_creditor:
+    creditor_id, custom_creditor_name = (
+        values.get("creditor_id"),
+        values.get("custom_creditor_name"),
+    )
+    if creditor_id and custom_creditor_name:
         raise InvalidFieldError("creditor", "Elige una institución o escribe otro acreedor.")
-    if institution_id:
-        if db.get(CreditorInstitution, institution_id) is None:
-            raise InvalidFieldError("institution_id", "La institución no está en el catálogo.")
-        return institution_id, None
-    if custom_creditor:
-        return None, custom_creditor
+    if creditor_id:
+        if db.get(CreditorInstitution, creditor_id) is None:
+            raise InvalidFieldError("creditor_id", "La institución no está en el catálogo.")
+        return creditor_id, None
+    if custom_creditor_name:
+        return None, custom_creditor_name
     # Sin acreedor nuevo se conserva el actual, salvo que se haya vaciado.
     current = (
-        None if "institution_id" in values else debt.institution_id,
-        None if "custom_creditor" in values else debt.custom_creditor,
+        None if "creditor_id" in values else debt.creditor_id,
+        None if "custom_creditor_name" in values else debt.custom_creditor_name,
     )
     if current == (None, None):
         raise InvalidFieldError("creditor", "Este campo es obligatorio.")

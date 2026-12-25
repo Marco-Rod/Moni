@@ -9,11 +9,11 @@ from app.services.dates import date_in_mexico
 from app.services.debt_list import DebtQuery, DebtSort, DebtStatus, debt_status, select_debts
 
 TODAY = date(2026, 12, 25)
-BANK = CreditorInstitution(id=uuid.UUID(int=1), key="bansi", name="Bansí")
+BANK = CreditorInstitution(id=uuid.UUID(int=1), code="bansi", name="Bansí")
 
 
 def debt(name: str, balance: str, due: date | None = None, **fields: object) -> Debt:
-    creditor = {} if "institution" in fields else {"custom_creditor": "Mamá"}
+    creditor = {} if "institution" in fields else {"custom_creditor_name": "Mamá"}
     return Debt(
         **{"name": name, "current_balance": Decimal(balance), "due_date": due, **creditor, **fields}
     )
@@ -24,7 +24,7 @@ DEBTS = [
     debt("próxima", "10.20", date(2026, 12, 25)),
     debt("sin fecha", "20.30", description="Préstamo del COCHE"),
     debt("vencida antigua", "5.00", date(2025, 1, 1)),
-    debt("lejana", "40.40", date(2027, 6, 1), institution=BANK, institution_id=BANK.id),
+    debt("lejana", "40.40", date(2027, 6, 1), institution=BANK, creditor_id=BANK.id),
 ]
 
 
@@ -75,9 +75,9 @@ def test_orden(sort: str, expected: list[str]) -> None:
         ({"search": "Antígua"}, ["vencida antigua"]),
         ({"search": "coche"}, ["sin fecha"]),
         ({"search": "%"}, []),
-        ({"institution_id": BANK.id}, ["lejana"]),
-        ({"custom_creditor": "mama"}, names(search="mamá")),
-        ({"custom_creditor": "mam"}, []),
+        ({"creditor_id": BANK.id}, ["lejana"]),
+        ({"custom_creditor_name": "mama"}, names(search="mamá")),
+        ({"custom_creditor_name": "mam"}, []),
         ({"status": DebtStatus.OVERDUE}, ["vencida antigua", "vencida reciente"]),
         ({"status": DebtStatus.ACTIVE}, ["sin fecha", "próxima", "lejana"]),
         ({"status": DebtStatus.ACTIVE, "search": "mamá"}, ["sin fecha", "próxima"]),

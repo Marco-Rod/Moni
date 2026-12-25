@@ -15,6 +15,6 @@ Estar en el catálogo no es una recomendación ni dice nada sobre la solvencia d
 ## Actualizar
 
 - Usa una migración nueva; `0002` no se edita una vez integrada.
-- `key` no cambia nunca, aunque cambie el nombre comercial.
+- `code` no cambia nunca, aunque cambie el nombre comercial.
 - No borres instituciones: puede haber deudas que las usen.
 - Las migraciones de datos deben funcionar sin conexión (ver [`testing.md`](testing.md)).

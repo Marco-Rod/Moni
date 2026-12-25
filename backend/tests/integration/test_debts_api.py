@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Debt, User
 
-MINIMAL = {"custom_creditor": "Mamá", "current_balance": "1500.50"}
+MINIMAL = {"custom_creditor_name": "Mamá", "current_balance": "1500.50"}
 OPTIONAL = {
     "name": "Tarjeta",
     "description": "Compras",
@@ -42,8 +42,7 @@ def test_crea_solo_con_acreedor_y_saldo(client: TestClient) -> None:
         "id": debt["id"],
         "status": "active",
         "creditor": "Mamá",
-        "institution_id": None,
-        "currency": "MXN",
+        "creditor_id": None,
         **MINIMAL,
         **dict.fromkeys(OPTIONAL),
     }
@@ -54,27 +53,29 @@ def test_crea_con_institucion_y_datos_opcionales(
     client: TestClient, institutions: list[dict[str, str]]
 ) -> None:
     bank = institutions[0]
-    debt = create(client, custom_creditor=None, institution_id=bank["id"], **OPTIONAL)
-    assert (debt["creditor"], debt["custom_creditor"]) == (bank["name"], None)
+    debt = create(client, custom_creditor_name=None, creditor_id=bank["id"], **OPTIONAL)
+    assert (debt["creditor"], debt["custom_creditor_name"]) == (bank["name"], None)
     assert OPTIONAL.items() <= debt.items()
 
 
 def test_limpia_espacios_y_vacios(client: TestClient) -> None:
-    debt = create(client, custom_creditor="  Mamá ", current_balance="100", name="  ", due_date="")
-    assert (debt["custom_creditor"], debt["current_balance"]) == ("Mamá", "100.00")
+    debt = create(
+        client, custom_creditor_name="  Mamá ", current_balance="100", name="  ", due_date=""
+    )
+    assert (debt["custom_creditor_name"], debt["current_balance"]) == ("Mamá", "100.00")
     assert (debt["name"], debt["due_date"]) == (None, None)
 
 
 @pytest.mark.parametrize(
     ("fields", "field", "message"),
     [
-        ({"custom_creditor": None}, "creditor", "obligatorio"),
-        ({"custom_creditor": "  "}, "creditor", "obligatorio"),
-        ({"custom_creditor": "x" * 121}, "custom_creditor", "máximo 120 caracteres"),
-        ({"custom_creditor": "a\x00b"}, "custom_creditor", "no permitido"),
-        ({"institution_id": str(uuid.uuid4())}, "creditor", "Elige una"),
-        ({"custom_creditor": None, "institution_id": str(uuid.uuid4())}, "institution_id", "catál"),
-        ({"institution_id": "x"}, "institution_id", "identificador"),
+        ({"custom_creditor_name": None}, "creditor", "obligatorio"),
+        ({"custom_creditor_name": "  "}, "creditor", "obligatorio"),
+        ({"custom_creditor_name": "x" * 121}, "custom_creditor_name", "máximo 120 caracteres"),
+        ({"custom_creditor_name": "a\x00b"}, "custom_creditor_name", "no permitido"),
+        ({"creditor_id": str(uuid.uuid4())}, "creditor", "Elige una"),
+        ({"custom_creditor_name": None, "creditor_id": str(uuid.uuid4())}, "creditor_id", "catál"),
+        ({"creditor_id": "x"}, "creditor_id", "identificador"),
         ({"current_balance": None}, "current_balance", "obligatorio"),
         ({"current_balance": "0"}, "current_balance", "mayor que 0"),
         ({"current_balance": "0.00"}, "current_balance", "mayor que 0"),
@@ -100,7 +101,7 @@ def test_rechaza_datos_invalidos_al_crear_y_editar(
     url = f"/debts/{debt['id']}"
     for response in (
         client.post("/debts", json={**MINIMAL, **fields}),
-        client.patch(url, json={"custom_creditor": "Papá", **fields}),
+        client.patch(url, json={"custom_creditor_name": "Papá", **fields}),
     ):
         found = errors(response)
         assert list(found) == [field]
@@ -130,16 +131,16 @@ def test_cambiar_de_acreedor_reemplaza_al_anterior(
 ) -> None:
     url = f"/debts/{create(client)['id']}"
     bank, other = institutions[:2]
-    for change, creditor, institution_id, custom in (
-        ({"institution_id": bank["id"]}, bank["name"], bank["id"], None),
-        ({"institution_id": other["id"]}, other["name"], other["id"], None),
-        ({"custom_creditor": "Papá"}, "Papá", None, "Papá"),
-        ({"institution_id": None}, "Papá", None, "Papá"),
+    for change, creditor, creditor_id, custom in (
+        ({"creditor_id": bank["id"]}, bank["name"], bank["id"], None),
+        ({"creditor_id": other["id"]}, other["name"], other["id"], None),
+        ({"custom_creditor_name": "Papá"}, "Papá", None, "Papá"),
+        ({"creditor_id": None}, "Papá", None, "Papá"),
     ):
         debt = client.patch(url, json=change).json()
         assert debt["creditor"] == creditor
-        assert (debt["institution_id"], debt["custom_creditor"]) == (institution_id, custom)
-    assert errors(client.patch(url, json={"custom_creditor": None})).keys() == {"creditor"}
+        assert (debt["creditor_id"], debt["custom_creditor_name"]) == (creditor_id, custom)
+    assert errors(client.patch(url, json={"custom_creditor_name": None})).keys() == {"creditor"}
 
 
 def test_elimina_una_sola_vez(client: TestClient) -> None:
@@ -154,7 +155,7 @@ def test_no_revela_deudas_de_otro_usuario(client: TestClient, session: Session) 
     other = User(id=uuid.uuid4(), email="otra@example.com", name="Otra")
     session.add(other)
     session.flush()
-    debt = Debt(user_id=other.id, custom_creditor="Banco", current_balance=Decimal("5"))
+    debt = Debt(user_id=other.id, custom_creditor_name="Banco", current_balance=Decimal("5"))
     session.add(debt)
     session.commit()
     url = f"/debts/{debt.id}"

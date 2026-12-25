@@ -9,6 +9,6 @@ class InstitutionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    key: str
+    code: str
     name: str
     kind: InstitutionKind

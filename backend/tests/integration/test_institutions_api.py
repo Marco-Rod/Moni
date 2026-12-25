@@ -13,7 +13,7 @@ def test_devuelve_el_catalogo_en_orden_alfabetico(client: TestClient) -> None:
     assert names[:2] == ["Actinver", "Afirme"]
     assert names.index("Bansí") < names.index("Barclays") < names.index("BBVA México")
     assert names[-3:] == ["Ualá", "Ve por Más", "Volkswagen Bank"]
-    assert set(institutions[0]) == {"id", "key", "name", "kind"}
+    assert set(institutions[0]) == {"id", "code", "name", "kind"}
     assert institutions[0]["kind"] == "bank"
 
 
