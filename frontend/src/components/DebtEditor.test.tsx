@@ -15,6 +15,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  holdList = undefined;
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -40,6 +41,9 @@ const STORED = {
 };
 
 type Sent = { method: string; path: string; body: Record<string, string | null> };
+
+/** Demora o falla la lista de deudas. */
+let holdList: (() => Promise<Response> | undefined) | undefined;
 
 /** API simulada: `respond` contesta al guardar; por defecto, guarda. */
 function show(
@@ -67,6 +71,8 @@ function show(
     if (path.includes("status=overdue")) {
       return Response.json({ items: [], total: "0.00", filtered: true, has_debts: true });
     }
+    const held = await holdList?.();
+    if (held) return held;
     const total = `${items.length}00.00`;
     return Response.json({ items, total, filtered: false, has_debts: items.length > 0 });
   });
@@ -371,4 +377,55 @@ test("si la respuesta se pierde, la lista se actualiza por si se guardó", async
   submit();
   expect((await screen.findByRole("alert")).textContent).toContain("Revisa tu lista");
   expect(screen.getByRole("button", { name: "Editar deuda con Mamá, Mudanza" })).toBeTruthy();
+});
+
+test("si se perdió la respuesta, volver al saldo anterior sí se guarda", async () => {
+  let up = false;
+  const sent = show([STORED], () => (up ? undefined! : Promise.reject(new TypeError("sin red"))));
+  await openEdit();
+  type(/Cuánto debes/, "400");
+  submit();
+  await screen.findByRole("alert");
+  up = true;
+  type(/Cuánto debes/, "1500.00");
+  submit();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sent.map((request) => request.body)).toEqual([
+    { current_balance: "400" },
+    { current_balance: "1500.00" },
+  ]);
+});
+
+test("si la lista tarda, el formulario cierra y no aparece la bienvenida", async () => {
+  show([]);
+  await openNew();
+  type(/A quién/, "id-bbva");
+  type(/Cuánto debes/, "10");
+  holdList = () => new Promise(() => {});
+  submit();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 4500 });
+  expect(screen.getByText(/La deuda se guardó. Actualizando/)).toBeTruthy();
+  expect(screen.queryByText("Todavía no tienes deudas registradas")).toBeNull();
+}, 8000);
+
+test("si la lista tarda tras editar, el total se marca como pendiente", async () => {
+  show([STORED]);
+  await openEdit();
+  type(/Cuánto debes/, "10");
+  holdList = () => new Promise(() => {});
+  submit();
+  expect(await screen.findByText("Actualizando…")).toBeTruthy();
+});
+
+test("sin filtros, un fallo al actualizar no se atribuye a los filtros", async () => {
+  show([STORED]);
+  fireEvent.click(await screen.findByRole("button", { name: "Registrar deuda" }));
+  await screen.findByRole("option", { name: "Klar" });
+  type(/A quién/, "id-klar");
+  type(/Cuánto debes/, "10");
+  holdList = () => Promise.resolve(new Response(null, { status: 500 }));
+  submit();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect((await screen.findByRole("alert")).textContent).toContain("No pudimos actualizar");
+  expect(screen.queryByText(/no coincide con los filtros/)).toBeNull();
 });

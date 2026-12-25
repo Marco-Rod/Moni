@@ -94,6 +94,10 @@ test("editar envía solo lo que cambió", () => {
   });
 });
 
+test("tras un intento fallido, volver al valor anterior también se envía", () => {
+  expect(changes(FULL, toForm(FULL), ["current_balance"])).toEqual({ current_balance: "1000.00" });
+});
+
 test.each(["0,500", "1,234", "45,5"])("la tasa «%s» se rechaza", (typed) => {
   expect(findErrors(form({ annual_rate_pct: typed })).annual_rate_pct).toContain("solo números");
 });

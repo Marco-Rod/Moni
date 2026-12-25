@@ -32,6 +32,7 @@ export function DebtEditor({ debt, onClose, onSaved }: Props) {
   const save = useSaveDebt(debt?.id);
   // `isPending` llega un instante tarde: sin esto, un doble clic registraría dos deudas.
   const sending = useRef(false);
+  const tried = useRef<string[]>([]);
   const filled = OPTIONAL.filter((field) => form[field].trim()).length;
 
   /** Muestra los errores y lleva el foco al primero, abriendo la sección opcional si hace falta. */
@@ -54,12 +55,13 @@ export function DebtEditor({ debt, onClose, onSaved }: Props) {
       }
     }
     if (Object.keys(found).length) return reject(found);
-    const body = debt ? changes(debt, form) : toBody(form);
+    const body = debt ? changes(debt, form, tried.current) : toBody(form);
     if (!Object.keys(body).length) return onClose();
     sending.current = true;
     try {
       onSaved(await save.mutateAsync(body));
     } catch (error) {
+      tried.current.push(...Object.keys(body));
       reject(fromApi(error, !debt));
     } finally {
       sending.current = false;
