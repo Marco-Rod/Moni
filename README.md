@@ -22,6 +22,8 @@ curl localhost:8000/health
 
 Para correrlo también sin Docker, usa `make check LOCAL=1` con Python 3.12, `pip install -e "backend[dev]"` y `npm ci` en `frontend/`.
 
+El PostgreSQL exclusivo para pruebas se explica en [`docs/testing.md`](docs/testing.md).
+
 ## Para humanos y agentes
 Empieza por [`AGENTS.md`](AGENTS.md). El contexto vive en el repo: `docs/` y los issues de GitHub.
 

@@ -1,4 +1,5 @@
-.PHONY: help up down logs build test test-unit lint fmt typecheck front-check check migrate migration psql pull-models
+.PHONY: help up down logs build test test-unit lint fmt typecheck front-check check migrate migration psql pull-models \
+	test-db-up test-db-init test-db-status test-db-down test-db-reset
 
 # Las validaciones rápidas no levantan PostgreSQL. Con LOCAL=1 tampoco usan Docker:
 # requiere Python 3.12 con `pip install -e "backend[dev]"` y `npm ci` en frontend/.
@@ -10,8 +11,11 @@ API_RUN = docker compose run --rm --no-deps api
 WEB_RUN = docker compose run --rm --no-deps web
 endif
 
+# Entorno de pruebas: proyecto, archivo y variables fijos, para no alcanzar nunca el de desarrollo.
+TEST_COMPOSE = docker compose -p moni-test -f docker-compose.test.yml --env-file .env.test
+
 help:            ## Lista de comandos
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-15s %s\n", $$1, $$2}'
 
 up:              ## Levanta todos los servicios
 	docker compose up -d --build
@@ -57,3 +61,19 @@ pull-models:     ## Descarga modelos de Ollama definidos en .env
 	@set -a; . ./.env; set +a; \
 	docker compose exec ollama ollama pull $$LLM_MODEL && \
 	docker compose exec ollama ollama pull $$EMBEDDING_MODEL
+
+test-db-up:      ## Inicia el PostgreSQL de pruebas
+	$(TEST_COMPOSE) up -d --wait db_test
+
+test-db-init:    ## Prepara roles, bases y permisos de pruebas, y los verifica (repetible)
+	$(TEST_COMPOSE) run --rm db_init
+
+test-db-status:  ## Estado del entorno de pruebas
+	$(TEST_COMPOSE) ps -a
+
+test-db-down:    ## Detiene el entorno de pruebas y conserva sus datos
+	$(TEST_COMPOSE) down
+
+test-db-reset:   ## DESTRUCTIVO: borra los datos de pruebas (exige CONFIRM=moni-test)
+	@[ "$(CONFIRM)" = "moni-test" ] || { echo "Borra el volumen de pruebas. Repite con CONFIRM=moni-test"; exit 1; }
+	$(TEST_COMPOSE) down --volumes

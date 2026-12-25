@@ -28,6 +28,9 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 - [Diseño conceptual del dominio de deudas](architecture/debt-domain-design.md)
 - [Extensibilidad y preparación para futuras capacidades](architecture/debt-extensibility.md)
 
+### Desarrollo
+- [Entorno de pruebas](testing.md)
+
 ### Decisiones
 - [ADR-0003: alcance y principios del módulo de deudas](decisions/0003-debt-module-scope.md)
 - [ADR-0004: alcance de registro y consulta de deudas — MVP-01](decisions/0004-debt-mvp-01.md)
