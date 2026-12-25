@@ -37,6 +37,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 - [ADR-0004: alcance de registro y consulta de deudas — MVP-01](decisions/0004-debt-mvp-01.md)
 - [ADR-0005: stack del frontend](decisions/0005-frontend-stack.md)
 - [ADR-0006: catálogo de acreedores y borrado de deudas](decisions/0006-debt-persistence.md)
+- [ADR-0007: usuario local sin inicio de sesión](decisions/0007-local-user.md)
 
 ### Planificación
 - [Roadmap de implementación del módulo de deudas](planning/debt-module-roadmap.md)
