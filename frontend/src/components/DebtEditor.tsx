@@ -16,6 +16,7 @@ import {
 import type { Debt } from "../lib/debts";
 import { Button } from "./Button";
 import { Chevron } from "./Chevron";
+import { DeleteDebt } from "./DeleteDebt";
 import { Dialog } from "./Dialog";
 import { Field, INPUT } from "./Field";
 
@@ -26,6 +27,7 @@ export function DebtEditor({ debt, onClose, onSaved }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState(() => toForm(debt));
   const [errors, setErrors] = useState<Errors>({});
+  const [deleting, setDeleting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const save = useSaveDebt(debt?.id);
   // `isPending` llega un instante tarde: sin esto, un doble clic registraría dos deudas.
@@ -238,8 +240,21 @@ export function DebtEditor({ debt, onClose, onSaved }: Props) {
           >
             Cancelar
           </Button>
+          {debt && (
+            <button
+              type="button"
+              aria-disabled={save.isPending}
+              onClick={() => !save.isPending && setDeleting(true)}
+              className="min-h-[46px] w-full cursor-pointer font-semibold text-error aria-disabled:opacity-60"
+            >
+              Eliminar deuda
+            </button>
+          )}
         </div>
       </form>
+      {debt && deleting && (
+        <DeleteDebt debt={debt} onKeep={() => setDeleting(false)} onDeleted={onClose} />
+      )}
     </Dialog>
   );
 }

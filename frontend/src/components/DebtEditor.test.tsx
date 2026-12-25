@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { DebtsPage } from "../pages/DebtsPage";
@@ -55,10 +55,14 @@ function show(
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const path = url.replace("/api", "");
     if (init?.method) {
-      const request = { method: init.method, path, body: JSON.parse(String(init.body)) };
+      const request = { method: init.method, path, body: JSON.parse(String(init.body ?? null)) };
       sent.push(request);
       const response = await respond?.(request);
       if (response) return response;
+      if (init.method === "DELETE") {
+        items = items.filter((item) => item !== STORED);
+        return new Response(null, { status: 204 });
+      }
       const kept = init.method === "POST" ? items : items.filter((item) => item !== STORED);
       items = [...kept, { ...STORED, ...request.body, id: "n" }];
       return Response.json(items.at(-1));
@@ -204,6 +208,92 @@ test("edita con los datos guardados, sin abrir los opcionales", async () => {
     path: "/debts/d1",
     body: { creditor_id: "id-klar", custom_creditor_name: null, name: null },
   });
+});
+
+const OTHER_DEBT = { ...STORED, id: "d2", creditor: "Beto", custom_creditor_name: "Beto" };
+const openDelete = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Editar deuda con Mamá, Mudanza" }));
+  press("Eliminar deuda");
+  return within(screen.getByRole("alertdialog", { name: "¿Eliminar la deuda con Mamá?" }));
+};
+/** El botón se activa un momento después de abrir la confirmación. */
+const readyToDelete = async (dialog: Awaited<ReturnType<typeof openDelete>>) => {
+  const button = dialog.getByRole("button", { name: "Eliminar deuda" });
+  await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("false"));
+  return button;
+};
+
+test("un doble clic en «Eliminar deuda» no se salta la confirmación", async () => {
+  const sent = show([STORED]);
+  const dialog = await openDelete();
+  fireEvent.click(dialog.getByRole("button", { name: "Eliminar deuda" }));
+  await readyToDelete(dialog);
+  expect(sent).toHaveLength(0);
+});
+
+test("mientras elimina no se puede conservar", async () => {
+  show([STORED], () => new Promise(() => {}));
+  const dialog = await openDelete();
+  fireEvent.click(await readyToDelete(dialog));
+  await dialog.findByRole("button", { name: "Eliminando…" });
+  fireEvent.click(dialog.getByRole("button", { name: "Conservar" }));
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+});
+
+test("eliminar pide confirmación, y conservar no borra nada", async () => {
+  const sent = show([STORED]);
+  const dialog = await openDelete();
+  expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Conservar" }));
+  expect(dialog.getByText("$1,500.00")).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Conservar" }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Editar deuda" })).toBeTruthy();
+  expect(sent).toHaveLength(0);
+});
+
+test("Esc cierra solo la confirmación, no el formulario", async () => {
+  show([STORED]);
+  await openDelete();
+  fireEvent(screen.getByRole("alertdialog"), new Event("cancel", { cancelable: true }));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Editar deuda" })).toBeTruthy();
+});
+
+test("al confirmar, la deuda desaparece y el total se actualiza", async () => {
+  const sent = show([STORED, OTHER_DEBT]);
+  const dialog = await openDelete();
+  const confirm = await readyToDelete(dialog);
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Mamá/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Beto/ })).toBeTruthy();
+  expect(screen.getByText("$100.00")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("main"));
+  expect(sent).toEqual([{ method: "DELETE", path: "/debts/d1", body: null }]);
+});
+
+test("al eliminar la última deuda vuelve la bienvenida", async () => {
+  show([STORED]);
+  const dialog = await openDelete();
+  fireEvent.click(await readyToDelete(dialog));
+  expect(await screen.findByText("Todavía no tienes deudas registradas")).toBeTruthy();
+});
+
+test("si no se pudo eliminar, lo explica y conserva la confirmación", async () => {
+  show([STORED], () => new Response(null, { status: 502 }));
+  const dialog = await openDelete();
+  fireEvent.click(await readyToDelete(dialog));
+  expect((await dialog.findByRole("alert")).textContent).toContain("No pudimos eliminar");
+  expect(dialog.getByRole("button", { name: "Eliminar deuda" })).toBeTruthy();
+});
+
+test("eliminar una deuda que ya no existe se da por hecho", async () => {
+  show([STORED], () => Response.json({ detail: "No se encontró la deuda." }, { status: 404 }));
+  const dialog = await openDelete();
+  fireEvent.click(await readyToDelete(dialog));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });
 
 const openEdit = async () =>

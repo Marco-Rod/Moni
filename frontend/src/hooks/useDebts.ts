@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import type { Body } from "../lib/debtForm";
 import type { Debt, DebtList, Institution } from "../lib/debts";
 
@@ -31,6 +31,17 @@ export function useSaveDebt(id?: string) {
       api<Debt>(id ? `/debts/${id}` : "/debts", {
         method: id ? "PATCH" : "POST",
         body: JSON.stringify(body),
+      }),
+    onSettled: useRefreshDebts(),
+  });
+}
+
+export function useDeleteDebt(id: string) {
+  return useMutation({
+    mutationFn: () =>
+      api<void>(`/debts/${id}`, { method: "DELETE" }).catch((error: unknown) => {
+        // Si ya no existe, el resultado es el que se pidió.
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
       }),
     onSettled: useRefreshDebts(),
   });

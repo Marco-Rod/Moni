@@ -13,7 +13,7 @@ Estado: propuesta de secuencia; no es compromiso de fechas ni autorización de i
 
 ## Etapa 1 — MVP-01: registro y consulta de deudas
 
-**Estado funcional: aprobado; API implementada (#16 y #17). Falta la interfaz.**
+**Estado funcional: aprobado; API y pantalla implementadas.**
 
 - Registrar nuevas deudas propias pendientes con saldo mayor que cero.
 - Solo MXN; acreedor obligatorio mediante catálogo fijo de instituciones que operan en México u opción «Otros».
