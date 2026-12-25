@@ -23,7 +23,13 @@ MONEY = Numeric(14, 2)
 
 
 def _enum(e: type[enum.Enum]) -> Enum:
-    return Enum(e, native_enum=False, length=20, values_callable=lambda x: [m.value for m in x])
+    return Enum(
+        e,
+        native_enum=False,
+        create_constraint=True,
+        length=20,
+        values_callable=lambda x: [m.value for m in x],
+    )
 
 
 class FlowKind(enum.StrEnum):
