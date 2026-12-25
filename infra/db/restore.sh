@@ -15,15 +15,22 @@ if [ "${CONFIRM:-}" != "moni" ]; then
   exit 1
 fi
 
+db() { docker compose exec -T db sh -c "$1"; }
+
+if ! db 'pg_isready -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; then
+  echo "La base de datos no responde. Ejecuta: make up" >&2
+  exit 1
+fi
+
 lock=backups/.restaurando
 mkdir -p backups
-if ! mkdir "$lock" 2>/dev/null; then
-  echo "Hay otra restauración en curso. Si no es así, borra la carpeta $lock y repite." >&2
+if ! mkdir "$lock"; then
+  [ ! -d "$lock" ] ||
+    echo "Hay otra restauración en curso. Si no es así, borra la carpeta $lock y repite." >&2
   exit 1
 fi
 
 run="$(date +%s)_$$" # Nombre propio de esta ejecución para la base donde se carga la copia.
-db() { docker compose exec -T db sh -c "$1"; }
 sql() { db 'PGOPTIONS="-c client_min_messages=warning" psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -v db="$POSTGRES_DB" -v next="${POSTGRES_DB}_restaurando_'"$run"'" -v old="${POSTGRES_DB}_anterior"'; }
 
 running=""
@@ -32,17 +39,28 @@ swapping="" # Ya empezó el cambio de una base por otra.
 restored="" # Se comprobó que los datos son los de la copia.
 
 # Se pregunta a la base en vez de suponer: la conexión puede cortarse justo después del cambio.
+# Primero se borra la base cargada; así, un cambio que siga en camino ya no puede completarse.
+ask_result() {
+  sql <<SQL
+DROP DATABASE IF EXISTS :"next";
+SELECT coalesce((SELECT datname = :'db' FROM pg_database WHERE oid = $loaded)::text, 'borrada');
+SQL
+}
+
 check_result() {
+  local answer
   [ -n "$swapping" ] || return 0
   sleep 1
-  case "$(sql <<<"SELECT datname = :'db' FROM pg_database WHERE oid = $loaded;" 2>/dev/null || true)" in
-    t) restored=1 ;;
-    f) swapping="" ;;
+  answer=$(ask_result 2>/dev/null)
+  case "$answer" in
+    true) restored=1 ;;
+    borrada) swapping="" ;;
   esac
 }
 
 finish() {
-  trap '' INT TERM HUP
+  set +e # Debe terminar siempre, incluso si se cerró la terminal y ya no se puede escribir en ella.
+  trap '' INT TERM HUP PIPE
   if [ -z "$restored" ]; then
     check_result
     if [ -n "$restored" ]; then
@@ -65,6 +83,7 @@ if [ "$(sql <<<"SELECT count(*) FROM pg_database WHERE datname = :'old';")" != "
   sql >&2 <<'SQL'
 SELECT format('La base %s tiene los datos de antes de la última restauración, que no se terminó de limpiar.', :'old');
 SELECT format('Si Moni muestra los datos correctos, bórrala con make psql: DROP DATABASE %I;', :'old');
+SELECT 'Si no, bórrala también y restaura la copia «antes-de-restaurar» más reciente de backups/.';
 SQL
   exit 1
 fi
@@ -75,13 +94,15 @@ running=$(docker compose ps --status running -q api)
 infra/db/backup.sh antes-de-restaurar
 
 # La copia se carga en otra base. Si algo falla, los datos actuales siguen intactos.
-loaded=$(sql <<'SQL'
+create_next() {
+  sql <<'SQL'
 SELECT format('DROP DATABASE %I', datname) FROM pg_database
 WHERE starts_with(datname, :'db' || '_restaurando_') \gexec
 CREATE DATABASE :"next" TEMPLATE template0;
 SELECT oid FROM pg_database WHERE datname = :'next';
 SQL
-)
+}
+loaded=$(create_next)
 db 'pg_restore -U "$POSTGRES_USER" -d "${POSTGRES_DB}_restaurando_'"$run"'" --no-owner --no-acl --single-transaction --exit-on-error' < "$file"
 if [ "$(db 'psql -X -qAt -U "$POSTGRES_USER" -d "${POSTGRES_DB}_restaurando_'"$run"'" -c "SELECT count(*) FROM alembic_version"')" != "1" ]; then
   echo "$file no contiene los datos de Moni." >&2
