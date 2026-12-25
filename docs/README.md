@@ -24,7 +24,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 - [Catálogo de escenarios de deudas y pagos](specs/debt-scenarios.md)
 - [Especificación funcional de MVP-01](specs/debt-mvp-01.md)
 - [Criterios de aceptación de MVP-01](specs/debt-mvp-01-acceptance.md)
-- [MVP-02: abonos a deudas](specs/debt-mvp-02-payments.md) (borrador)
+- [MVP-02: abonos a deudas](specs/debt-mvp-02-payments.md)
 
 ### Arquitectura
 - [Diseño conceptual del dominio de deudas](architecture/debt-domain-design.md)
@@ -41,6 +41,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 - [ADR-0006: catálogo de acreedores y borrado de deudas](decisions/0006-debt-persistence.md)
 - [ADR-0007: usuario local sin inicio de sesión](decisions/0007-local-user.md)
 - [ADR-0008: aislamiento de la base de datos de pruebas](decisions/0008-test-database-isolation.md)
+- [ADR-0009: abonos a deudas](decisions/0009-debt-payments.md)
 
 ### Planificación
 - [Roadmap general](roadmap.md)

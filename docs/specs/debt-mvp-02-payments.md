@@ -1,7 +1,7 @@
 # Spec: MVP-02 — abonos a deudas
 
 - Issue: #41
-- Estado: **borrador**. No autoriza programar hasta que se aprueben las decisiones de la sección 3.
+- Estado: **aprobada** el 25 de diciembre de 2026, incluidas las decisiones D1 a D6 ([ADR-0009](../decisions/0009-debt-payments.md)).
 - Parte de: [Etapa 2 del roadmap de deudas](../planning/debt-module-roadmap.md) y [escenarios 22 a 34](debt-scenarios.md).
 
 ## 1. Problema
@@ -27,12 +27,12 @@ Cuando pagas una parte de una deuda, tienes que calcular el saldo nuevo y correg
 
 Un abono existe solo cuando la persona lo registra. Nunca se crea por una fecha.
 
-## 3. Decisiones por aprobar
+## 3. Decisiones aprobadas
 
-| # | Tema | Propuesta | Por qué |
+| # | Tema | Decisión | Por qué |
 |---|---|---|---|
 | D1 | Abonar más de lo que se debe | Se rechaza y se explica. Si debes más de lo registrado, por ejemplo por intereses, primero actualizas el saldo | Un saldo negativo no significa nada, y ajustar solo ocultaría un error de captura |
-| D2 | Eliminar una deuda con abonos | Se borran juntos, y la confirmación dice cuántos abonos se perderán | Ya no hace falta eliminar para sacar una deuda pagada de la vista. **Confirma lo que ADR-0006 dejó por revisar** |
+| D2 | Eliminar una deuda con abonos | Se borran juntos, y la confirmación dice cuántos abonos se perderán | Ya no hace falta eliminar para sacar una deuda pagada de la vista. Resuelve lo que ADR-0006 dejó por revisar |
 | D3 | Rastro de las correcciones | Al corregir o eliminar un abono se guarda cómo estaba antes, sin mostrarlo todavía | El módulo ya aprobó conservarlo ([RF-04](debt-management.md)). Lo que no se guarde hoy no se puede recuperar después |
 | D4 | Liquidar | Solo se llega a cero con un abono. Editar el saldo a cero se sigue rechazando | Conserva AC-36 y deja constancia de cómo se terminó de pagar |
 | D5 | Editar el saldo a mano | Sigue permitido y no cambia los abonos | El banco puede cobrar intereses o cargos que Moni no calcula |
@@ -73,11 +73,11 @@ Un abono existe solo cuando la persona lo registra. Nunca se crea por una fecha.
 
 ## 6. Diseño técnico
 
-- Tabla `debt_payments`: `id`, `user_id`, `debt_id` (`ON DELETE CASCADE`, por D2), `amount NUMERIC(14,2) > 0`, `paid_on`, `notes`, `request_id` y fechas de registro.
+- Tabla `debt_payments`: `id`, `debt_id` (`ON DELETE CASCADE`, por D2), `amount NUMERIC(14,2) > 0`, `paid_on`, `notes`, `request_id` y fechas de registro. No lleva `user_id`: pertenece a quien es dueño de la deuda.
 - Tabla `debt_payment_changes` (D3): el abono, sus valores anteriores, si se corrigió o eliminó, y cuándo.
 - `debts.current_balance` pasa de `> 0` a `>= 0`.
 - Cada operación bloquea la fila de la deuda (`SELECT … FOR UPDATE`), para que dos abonos simultáneos no calculen sobre el mismo saldo.
-- `request_id` lo genera la pantalla por cada formulario abierto y es único por usuario. Repetir la petición devuelve el abono ya guardado. Un abono duplicado bajaría el saldo sin que se note, así que aquí no se pospone como en #38.
+- `request_id` lo genera la pantalla por cada formulario abierto y es único por deuda. Repetir la petición devuelve el abono ya guardado; si llega con otros datos, se rechaza para no ignorar el cambio en silencio. Un abono duplicado bajaría el saldo sin que se note, así que aquí no se pospone como en #38.
 - Editar una deuda y abonarle a la vez no se pisan, porque la edición solo envía lo que cambió.
 - Migración reversible. Al bajar, se detiene si hay abonos o deudas liquidadas.
 
@@ -102,7 +102,7 @@ Registrar y corregir devuelven el abono y la deuda con su saldo nuevo.
 | AP-05 | Abonar sin fecha o con fecha futura | Se rechaza |
 | AP-06 | Abonar con fecha de hoy en Ciudad de México, ya siendo mañana en UTC | Se acepta |
 | AP-07 | Registrar dos abonos iguales el mismo día | Se guardan los dos |
-| AP-08 | Repetir la misma petición por un fallo de conexión | Se guarda uno solo |
+| AP-08 | Repetir la misma petición por un fallo de conexión | Se guarda uno solo. Si cambió algún dato, se explica que el abono ya existe |
 | AP-09 | Dos abonos simultáneos que juntos superan el saldo | Se acepta uno; el saldo nunca es negativo |
 | AP-10 | Corregir un abono de $500 a $300 | El saldo sube $200 |
 | AP-11 | Corregir un abono a más de lo que permite el saldo | Se rechaza y nada cambia |
@@ -129,7 +129,6 @@ Registrar y corregir devuelven el abono y la deuda con su saldo nuevo.
 
 ## 9. Entregas
 
-1. Abonos en la API, con su migración.
-2. Deudas liquidadas en la API.
-3. Pantalla: detalle, historial y abonar.
-4. Pantalla: corregir y eliminar abonos, y liquidadas.
+1. API: abonos y deudas liquidadas, con su migración. Van juntos porque, sin el estado liquidada, una deuda en cero aparecería como activa.
+2. Pantalla: detalle, historial y abonar.
+3. Pantalla: corregir y eliminar abonos, y liquidadas.

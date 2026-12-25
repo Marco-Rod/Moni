@@ -22,6 +22,7 @@ Las reglas técnicas que aplican estos principios están en [`AGENTS.md`](../../
 |---|---|
 | Entorno local, CI y entorno de pruebas | Implementado |
 | Deudas propias pendientes (MVP-01) | Implementado |
+| Abonos a deudas y deudas liquidadas (MVP-02) | Aprobado, sin construir |
 | Resto del módulo de deudas | Dirección futura |
 | Categorías, movimientos, pagos fijos y resumen mensual | Dirección futura |
 | Presupuestos, alertas y simuladores | Dirección futura |
@@ -35,16 +36,20 @@ Registrar, consultar, buscar, filtrar, ordenar, editar y eliminar deudas propias
 
 No incluye pagos ni abonos, cálculo de intereses, deudas liquidadas, préstamos otorgados, recordatorios, otras monedas ni administración del catálogo. La lista completa está en el [alcance](debt-mvp-01-scope.md).
 
+## Lo aprobado: MVP-02
+
+Registrar, corregir y eliminar abonos a una deuda, con el saldo calculado por el backend, y consultar las deudas liquidadas. No incluye intereses, pagos programados, cuentas ni gastos. Ver la [especificación](../specs/debt-mvp-02-payments.md).
+
 ## Dirección futura
 
 No autoriza construir nada. Cada parte necesita su propio alcance, escenarios, criterios de aceptación y aprobación.
 
-- **Deudas:** pagos y consistencia de saldos, intereses e historial, seguimiento, y préstamos recibidos y otorgados. Ver el [roadmap del módulo](../planning/debt-module-roadmap.md) y su [backlog](debt-module-scope.md).
+- **Deudas:** el resto de los pagos (cuentas, agrupados, distribución), intereses e historial, seguimiento, y préstamos recibidos y otorgados. Ver el [roadmap del módulo](../planning/debt-module-roadmap.md) y su [backlog](debt-module-scope.md).
 - **Resto de Moni:** ver el [roadmap general](../roadmap.md).
 
 ## Decisiones pendientes
 
-- Reglas de pagos, abonos y conciliación, y si el historial de saldos se guarda.
+- Cómo se relaciona un abono con los gastos y las cuentas, y si el historial de saldos se guarda.
 - Cómo se calculan los intereses.
 - Cómo se modelan los préstamos otorgados, como dominio separado de las deudas.
 - Alcance de recordatorios y notificaciones.

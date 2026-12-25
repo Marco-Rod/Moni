@@ -17,5 +17,5 @@ ADR-0004 aprobó el alcance de MVP-01, pero dejó abiertos el esquema, la forma 
 ## Consecuencias
 - Corregir el nombre de una institución se refleja en todas sus deudas.
 - Lo escrito en «Otros» nunca modifica el catálogo.
-- Una deuda eliminada no se puede recuperar. Al incorporar pagos habrá que revisar esta política, porque necesitarán trazabilidad.
+- Una deuda eliminada no se puede recuperar. [ADR-0009](0009-debt-payments.md) mantiene esta política al incorporar abonos.
 - Las instituciones incluidas, sus fuentes y cómo actualizarlas están en [`creditor-catalog.md`](../creditor-catalog.md).
