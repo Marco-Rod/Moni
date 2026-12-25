@@ -8,8 +8,12 @@ from app.models import CreditorInstitution, Debt
 from app.services.errors import InvalidFieldError, NotFoundError
 
 
-def get_debt(db: Session, user_id: uuid.UUID, debt_id: uuid.UUID) -> Debt:
-    debt = db.scalar(select(Debt).where(Debt.id == debt_id, Debt.user_id == user_id))
+def get_debt(db: Session, user_id: uuid.UUID, debt_id: uuid.UUID, *, lock: bool = False) -> Debt:
+    """Con `lock`, nadie más puede cambiar la deuda ni su saldo hasta terminar la transacción."""
+    query = select(Debt).where(Debt.id == debt_id, Debt.user_id == user_id)
+    if lock:
+        query = query.with_for_update(of=Debt).execution_options(populate_existing=True)
+    debt = db.scalar(query)
     if debt is None:
         raise NotFoundError("No se encontró la deuda.")
     return debt
@@ -25,19 +29,20 @@ def create_debt(db: Session, user_id: uuid.UUID, values: dict[str, Any]) -> Debt
 def update_debt(
     db: Session, user_id: uuid.UUID, debt_id: uuid.UUID, values: dict[str, Any]
 ) -> Debt:
-    debt = get_debt(db, user_id, debt_id)
+    debt = get_debt(db, user_id, debt_id, lock=True)
     _apply(db, debt, values)
     return _save(db, debt)
 
 
 def delete_debt(db: Session, user_id: uuid.UUID, debt_id: uuid.UUID) -> None:
-    db.delete(get_debt(db, user_id, debt_id))
+    db.delete(get_debt(db, user_id, debt_id, lock=True))
     db.commit()
 
 
 def _save(db: Session, debt: Debt) -> Debt:
-    db.commit()
+    db.flush()
     db.refresh(debt)  # Importes con la escala de la base y acreedor actualizado.
+    db.commit()  # Al final: después de confirmar, otra petición podría eliminarla.
     return debt
 
 

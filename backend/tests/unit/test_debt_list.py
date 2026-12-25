@@ -45,6 +45,13 @@ def test_estado(due: date | None, status: DebtStatus) -> None:
     assert debt_status(debt("x", "1", due), TODAY) is status
 
 
+def test_con_saldo_cero_esta_liquidada_aunque_haya_vencido() -> None:
+    settled = debt("x", "0.00", date(2026, 12, 1))
+    assert debt_status(settled, TODAY) is DebtStatus.SETTLED
+    assert select_debts([settled], DebtQuery(), TODAY).items == []
+    assert select_debts([settled], DebtQuery(status=DebtStatus.SETTLED), TODAY).items == [settled]
+
+
 def test_hoy_es_la_fecha_de_ciudad_de_mexico() -> None:
     assert date_in_mexico(datetime(2026, 12, 25, 5, 59, tzinfo=UTC)) == date(2026, 12, 24)
     assert date_in_mexico(datetime(2026, 12, 25, 6, 0, tzinfo=UTC)) == date(2026, 12, 25)

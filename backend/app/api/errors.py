@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.services.errors import InvalidFieldError, NotFoundError
+from app.services.errors import ConflictError, InvalidFieldError, NotFoundError
 
 MESSAGES = {
     "missing": "Este campo es obligatorio.",
@@ -62,6 +62,10 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(InvalidFieldError)
     def invalid_field(_: Request, exc: InvalidFieldError) -> JSONResponse:
         return _unprocessable([{"field": exc.field, "message": exc.message}])
+
+    @app.exception_handler(ConflictError)
+    def conflict(_: Request, exc: ConflictError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=409)
 
     @app.exception_handler(NotFoundError)
     def not_found(_: Request, exc: NotFoundError) -> JSONResponse:
