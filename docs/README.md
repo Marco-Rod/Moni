@@ -38,6 +38,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 - [ADR-0005: stack del frontend](decisions/0005-frontend-stack.md)
 - [ADR-0006: catálogo de acreedores y borrado de deudas](decisions/0006-debt-persistence.md)
 - [ADR-0007: usuario local sin inicio de sesión](decisions/0007-local-user.md)
+- [ADR-0008: aislamiento de la base de datos de pruebas](decisions/0008-test-database-isolation.md)
 
 ### Planificación
 - [Roadmap de implementación del módulo de deudas](planning/debt-module-roadmap.md)

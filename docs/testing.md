@@ -12,7 +12,7 @@ Las pruebas que necesitan base de datos usan un PostgreSQL propio, el proyecto C
 
 `make check` corre las validaciones rápidas y las unitarias. `make check-full` agrega integración y migraciones. `pytest` a secas, como en el CI, corre solo las unitarias.
 
-Sin el entorno configurado, las pruebas de integración y migraciones fallan; no se omiten.
+Sin el entorno configurado, las pruebas de integración y migraciones fallan; no se omiten. Tampoco encienden PostgreSQL: si está apagado, piden ejecutar `make test-db-up`.
 
 ## Primera vez
 
@@ -22,7 +22,7 @@ make test-db-up
 make test-db-init
 ```
 
-`test-db-init` prepara el clúster y comprueba los permisos de cada rol. Se puede repetir: conserva los datos y corrige atributos de rol y contraseñas.
+`test-db-init` prepara el clúster y comprueba los permisos de cada rol. Se puede repetir: conserva los datos y corrige atributos de rol y contraseñas. Ejecútalo también cuando cambien los archivos de `infra/db/test/`.
 
 ## Comandos
 
@@ -49,11 +49,11 @@ make test-db-init
 |---|---|
 | `postgres` | Mantenimiento; aquí se conecta `moni_test_admin` |
 | `moni_test` | Base normal de pruebas, con las tablas de la app |
-| `moni_test_template` | Plantilla de las bases temporales `moni_test_tmp_<uuid>`, con pgvector y permisos listos |
+| `moni_test_template` | Plantilla de las bases temporales `moni_test_tmp_<uuid>`, con pgvector y permisos listos. Es de `moni_test_admin`, para que solo ese rol pueda copiarla |
 
 ## Identidad del entorno
 
-Cada base guarda en `moni_test_env.marker` el `TEST_ENV_ID` y el `system_identifier` del clúster. Antes de tocar roles o bases, el bootstrap revisa el marcador de `postgres` y se detiene si no coincide, o si falta y el clúster ya contiene otras bases. Después revisa el de cada base antes de cambiarla.
+Cada base guarda en `moni_test_env.marker` el `TEST_ENV_ID`, el `system_identifier` del clúster y su propio nombre. Las temporales conservan el de la plantilla, que indica su origen. Antes de tocar roles o bases, el bootstrap revisa el marcador de `postgres` y se detiene si no coincide, o si falta y el clúster ya contiene otras bases. Después revisa el marcador y el propietario de cada base antes de cambiarla, y rechaza una sin marcador que ya tenga tablas.
 
 Si cambias `TEST_ENV_ID` a propósito, ejecuta `make test-db-reset CONFIRM=moni-test`. Si cambias `TEST_BOOTSTRAP_PASSWORD`, también: PostgreSQL solo la lee al crear el volumen.
 
@@ -75,7 +75,7 @@ Las migraciones deben funcionar sin conexión (`alembic upgrade head --sql`): pa
 
 ## Bases temporales huérfanas
 
-Si `test-db-init` o una prueba se interrumpe, puede quedar una base `moni_test_tmp_*`. Tampoco se borra una base si antes no se confirman su nombre, propietario, marcador y clúster. Para verlas:
+Si `test-db-init` o una prueba se interrumpe, puede quedar una base `moni_test_tmp_*`. Tampoco se borra una base si antes no se confirman su nombre, propietario, marcador y clúster, o si tiene sesiones abiertas. Para verlas:
 
 ```bash
 docker compose -p moni-test -f docker-compose.test.yml --env-file .env.test exec db_test psql -U moni_test_bootstrap -d postgres -c "\\l moni_test_tmp_*"
