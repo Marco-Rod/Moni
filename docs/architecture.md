@@ -17,6 +17,14 @@
 - `404`: `{"detail": "No se encontró la deuda."}`. Es la misma respuesta si el registro es de otro usuario.
 - Los importes y tasas se envían y reciben como texto decimal; un número JSON se rechaza.
 
+## Lista de deudas
+`GET /debts` acepta `search`, `institution_id`, `custom_creditor`, `status` (`active` u `overdue`) y `sort`, combinables. Devuelve las deudas, el total calculado en el backend, `filtered` y `has_debts`.
+
+- La búsqueda ignora mayúsculas y acentos.
+- «Hoy» es la fecha de Ciudad de México.
+- Orden inicial: activas sin fecha, activas por fecha próxima y vencidas, de la más antigua a la más reciente.
+- Al ordenar por fecha límite, las deudas sin fecha van siempre al final.
+
 ## Flujo del asistente (fase 3+)
 1. Usuario pregunta.
 2. Backend calcula el resumen financiero relevante (servicios).
