@@ -6,6 +6,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 
 from sqlalchemy import URL, Connection, Engine, create_engine, make_url, pool, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 NORMAL_USER = NORMAL_DATABASE = "moni_test"
@@ -51,16 +52,27 @@ def migrations_config(environ: Mapping[str, str], development_url: str) -> tuple
     )
 
 
-def verify_identity(connection: Connection, user: str, database: str, env_id: str) -> None:
-    """Comprueba en el servidor el usuario, la base y el marcador persistente."""
+def verify_identity(
+    connection: Connection, user: str, database: str, env_id: str, marked_as: str | None = None
+) -> None:
+    """Comprueba en el servidor el usuario, la base y el marcador persistente.
+
+    `marked_as` es el nombre que guarda el marcador, si difiere del de la base.
+    """
     actual = connection.execute(text("SELECT session_user, current_user, current_database()")).one()
     if tuple(actual) != (user, user, database):
         raise UnsafeTestDatabaseError(f"Se esperaba {user} en {database}; se obtuvo {actual}.")
     if connection.scalar(text("SELECT to_regclass('moni_test_env.marker')")) is None:
         raise UnsafeTestDatabaseError(f"{database} no tiene el marcador de pruebas.")
-    marker = connection.scalar(text("SELECT env_id FROM moni_test_env.marker"))
-    if str(marker) != env_id.lower():
+    marker = connection.execute(text("SELECT * FROM moni_test_env.marker")).mappings().one()
+    if "database_name" not in marker:
+        raise UnsafeTestDatabaseError(
+            "El entorno de pruebas es de una versión anterior. Ejecuta `make test-db-init`."
+        )
+    if str(marker["env_id"]) != env_id.lower():
         raise UnsafeTestDatabaseError(f"El marcador de {database} no coincide con TEST_ENV_ID.")
+    if marker["database_name"] != (marked_as or database):
+        raise UnsafeTestDatabaseError(f"El marcador de {database} es de otra base.")
 
 
 def verify_schema(connection: Connection, head: str | None) -> None:
@@ -75,9 +87,11 @@ def verify_schema(connection: Connection, head: str | None) -> None:
         )
 
 
-def verify_cluster(connection: Connection, database: str, env_id: str) -> str:
+def verify_cluster(
+    connection: Connection, database: str, env_id: str, marked_as: str | None = None
+) -> str:
     """Contexto administrativo: además verifica la identidad física. Devuelve el identificador."""
-    verify_identity(connection, ADMIN_USER, database, env_id)
+    verify_identity(connection, ADMIN_USER, database, env_id, marked_as)
     physical, marked = connection.execute(
         text(
             "SELECT c.system_identifier::text, m.system_identifier "
@@ -115,6 +129,9 @@ class TemporaryDatabases:
         self._verify_anchor()
         name = f"moni_test_tmp_{uuid.uuid4().hex}"
         self._anchor.execute(text(f'CREATE DATABASE "{name}" TEMPLATE {TEMPLATE}'))
+        # PostgreSQL no copia los permisos de la base al clonarla.
+        self._anchor.execute(text(f'REVOKE ALL ON DATABASE "{name}" FROM PUBLIC'))
+        self._anchor.execute(text(f'GRANT CONNECT ON DATABASE "{name}" TO {NORMAL_USER}'))
         self._verify_temporary(name)
         return name
 
@@ -124,7 +141,13 @@ class TemporaryDatabases:
     def drop(self, name: str) -> None:
         """Revalida todo antes de borrar; ante cualquier duda, conserva la base."""
         self._verify_temporary(name)
-        self._anchor.execute(text(f'DROP DATABASE "{name}"'))
+        try:
+            # Sin FORCE: el propio servidor se niega, de forma atómica, si quedan sesiones abiertas.
+            self._anchor.execute(text(f'DROP DATABASE "{name}"'))
+        except DBAPIError as error:
+            raise UnsafeTestDatabaseError(
+                f"{name} no se borró: revísala a mano (ver docs/testing.md). Motivo: {error.orig}"
+            ) from error
 
     def _verify_anchor(self) -> None:
         if verify_cluster(self._anchor, MAINTENANCE_DATABASE, self._env_id) != self._cluster:
@@ -142,7 +165,7 @@ class TemporaryDatabases:
             if owner != ADMIN_USER:
                 raise UnsafeTestDatabaseError(f"Propietario inesperado: {owner}.")
             with self.engine(name).connect() as connection:
-                if verify_cluster(connection, name, self._env_id) != self._cluster:
+                if verify_cluster(connection, name, self._env_id, TEMPLATE) != self._cluster:
                     raise UnsafeTestDatabaseError("Pertenece a otro clúster.")
         except Exception as error:
             raise UnsafeTestDatabaseError(

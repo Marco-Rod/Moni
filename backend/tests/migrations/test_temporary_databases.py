@@ -38,6 +38,28 @@ def test_no_borra_si_la_identidad_no_coincide(
         temporary_databases.drop(name)
 
 
+def test_no_borra_una_base_con_sesiones_abiertas(temporary_databases: TemporaryDatabases) -> None:
+    name = temporary_databases.create()
+    try:
+        with temporary_databases.engine(name).connect() as session:
+            with pytest.raises(UnsafeTestDatabaseError, match="no se borró"):
+                temporary_databases.drop(name)
+            assert session.scalar(text("SELECT 1")) == 1
+    finally:
+        temporary_databases.drop(name)
+
+
+def test_el_rol_normal_solo_puede_conectarse(temporary_engine: Engine) -> None:
+    with temporary_engine.connect() as connection:
+        granted = connection.scalars(
+            text(
+                "SELECT p FROM unnest(ARRAY['CONNECT','CREATE','TEMPORARY']) p "
+                "WHERE has_database_privilege('moni_test', current_database(), p)"
+            )
+        ).all()
+    assert granted == ["CONNECT"]
+
+
 @pytest.mark.parametrize(
     "name", ["moni_test", "postgres", "moni_test_template", "moni_test_tmp_x", 'x"; DROP TABLE y']
 )

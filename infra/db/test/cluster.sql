@@ -16,8 +16,9 @@ SELECT format('CREATE DATABASE %I TEMPLATE template0', d)
 FROM unnest(ARRAY['moni_test', 'moni_test_template']) d
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = d) \gexec
 
--- IS_TEMPLATE permite que moni_test_admin la copie sin ser superusuario ni propietario.
-ALTER DATABASE moni_test_template IS_TEMPLATE true;
+-- Como propietario, moni_test_admin puede copiarla sin abrirla a todo rol con CREATEDB.
+ALTER DATABASE moni_test_template OWNER TO moni_test_admin;
+ALTER DATABASE moni_test_template IS_TEMPLATE false;
 
 REVOKE ALL ON DATABASE postgres, template1, moni_test, moni_test_template FROM PUBLIC;
 GRANT CONNECT ON DATABASE postgres TO moni_test_admin;

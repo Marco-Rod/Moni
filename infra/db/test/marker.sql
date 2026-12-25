@@ -19,9 +19,14 @@ CREATE TABLE IF NOT EXISTS moni_test_env.marker (
   env_id uuid NOT NULL,
   system_identifier text NOT NULL
 );
-INSERT INTO moni_test_env.marker (env_id, system_identifier)
-SELECT current_setting('moni.env_id')::uuid, system_identifier::text FROM pg_control_system()
+-- Los entornos creados antes del ADR-0008 no tienen esta columna.
+ALTER TABLE moni_test_env.marker ADD COLUMN IF NOT EXISTS database_name text;
+INSERT INTO moni_test_env.marker (env_id, system_identifier, database_name)
+SELECT current_setting('moni.env_id')::uuid, system_identifier::text, current_database()
+FROM pg_control_system()
 ON CONFLICT DO NOTHING;
+UPDATE moni_test_env.marker SET database_name = current_database() WHERE database_name IS NULL;
+ALTER TABLE moni_test_env.marker ALTER COLUMN database_name SET NOT NULL;
 
 DO $$
 BEGIN
@@ -29,6 +34,7 @@ BEGIN
     SELECT FROM moni_test_env.marker m, pg_control_system() c
     WHERE m.env_id = current_setting('moni.env_id')::uuid
       AND m.system_identifier = c.system_identifier::text
+      AND m.database_name = current_database()
   ) THEN
     RAISE EXCEPTION 'El marcador de % no coincide con TEST_ENV_ID o con este clúster.', current_database();
   END IF;
