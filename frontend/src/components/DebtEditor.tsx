@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 
 import { useInstitutions, useSaveDebt } from "../hooks/useDebts";
 import {
+  changes,
   type DebtForm,
   type Errors,
   findErrors,
@@ -19,10 +20,9 @@ import { DeleteDebt } from "./DeleteDebt";
 import { Dialog } from "./Dialog";
 import { Field, INPUT } from "./Field";
 
-/** `onListChanged`: la lista ganó o perdió una deuda, y quien abrió el formulario pudo desaparecer. */
-type Props = { debt?: Debt; onClose: () => void; onListChanged: () => void };
+type Props = { debt?: Debt; onClose: () => void; onSaved: (debt: Debt) => void };
 
-export function DebtEditor({ debt, onClose, onListChanged }: Props) {
+export function DebtEditor({ debt, onClose, onSaved }: Props) {
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState(() => toForm(debt));
@@ -54,13 +54,13 @@ export function DebtEditor({ debt, onClose, onListChanged }: Props) {
       }
     }
     if (Object.keys(found).length) return reject(found);
+    const body = debt ? changes(debt, form) : toBody(form);
+    if (!Object.keys(body).length) return onClose();
     sending.current = true;
     try {
-      await save.mutateAsync(toBody(form));
-      if (debt) onClose();
-      else onListChanged();
+      onSaved(await save.mutateAsync(body));
     } catch (error) {
-      reject(fromApi(error));
+      reject(fromApi(error, !debt));
     } finally {
       sending.current = false;
     }
@@ -150,70 +150,72 @@ export function DebtEditor({ debt, onClose, onListChanged }: Props) {
           Datos opcionales{filled > 0 && ` (${filled} con información)`}
           <Chevron className={expanded ? "rotate-180" : ""} />
         </button>
-        {expanded && (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(10.5rem,100%),1fr))] gap-x-3 gap-y-4">
-            <Field label="Nombre de la deuda" error={errors.name} className="col-span-full">
-              {(field) => <input {...field} {...bind("name")} maxLength={120} className={INPUT} />}
-            </Field>
-            <Field label="Fecha límite de pago" error={errors.due_date}>
-              {(field) => (
-                <input
-                  {...field}
-                  {...bind("due_date")}
-                  type="date"
-                  max="9999-12-31"
-                  className={INPUT}
-                />
-              )}
-            </Field>
-            <Field label="Desde cuándo la tienes" error={errors.acquired_on}>
-              {(field) => (
-                <input
-                  {...field}
-                  {...bind("acquired_on")}
-                  type="date"
-                  max="9999-12-31"
-                  className={INPUT}
-                />
-              )}
-            </Field>
-            <Field label="Importe original (MXN)" error={errors.original_amount}>
-              {(field) => (
-                <input
-                  {...field}
-                  {...bind("original_amount")}
-                  inputMode="decimal"
-                  className={INPUT}
-                />
-              )}
-            </Field>
-            <Field label="Interés anual (%)" error={errors.annual_rate_pct}>
-              {(field) => (
-                <input
-                  {...field}
-                  {...bind("annual_rate_pct")}
-                  inputMode="decimal"
-                  className={INPUT}
-                />
-              )}
-            </Field>
-            <Field label="Descripción" error={errors.description} className="col-span-full">
-              {(field) => (
-                <textarea
-                  {...field}
-                  {...bind("description")}
-                  rows={2}
-                  className={`${INPUT} py-2.5`}
-                />
-              )}
-            </Field>
-            <Field label="Notas" error={errors.notes} className="col-span-full">
-              {(field) => (
-                <textarea {...field} {...bind("notes")} rows={2} className={`${INPUT} py-2.5`} />
-              )}
-            </Field>
-          </div>
-        )}
+        {/* Se oculta sin quitarla, para poder validar una fecha a medias. */}
+        <div
+          hidden={!expanded}
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(10.5rem,100%),1fr))] gap-x-3 gap-y-4"
+        >
+          <Field label="Nombre de la deuda" error={errors.name} className="col-span-full">
+            {(field) => <input {...field} {...bind("name")} maxLength={120} className={INPUT} />}
+          </Field>
+          <Field label="Fecha límite de pago" error={errors.due_date}>
+            {(field) => (
+              <input
+                {...field}
+                {...bind("due_date")}
+                type="date"
+                max="9999-12-31"
+                className={INPUT}
+              />
+            )}
+          </Field>
+          <Field label="Desde cuándo la tienes" error={errors.acquired_on}>
+            {(field) => (
+              <input
+                {...field}
+                {...bind("acquired_on")}
+                type="date"
+                max="9999-12-31"
+                className={INPUT}
+              />
+            )}
+          </Field>
+          <Field label="Importe original (MXN)" error={errors.original_amount}>
+            {(field) => (
+              <input
+                {...field}
+                {...bind("original_amount")}
+                inputMode="decimal"
+                className={INPUT}
+              />
+            )}
+          </Field>
+          <Field label="Interés anual (%)" error={errors.annual_rate_pct}>
+            {(field) => (
+              <input
+                {...field}
+                {...bind("annual_rate_pct")}
+                inputMode="decimal"
+                className={INPUT}
+              />
+            )}
+          </Field>
+          <Field label="Descripción" error={errors.description} className="col-span-full">
+            {(field) => (
+              <textarea
+                {...field}
+                {...bind("description")}
+                rows={2}
+                className={`${INPUT} py-2.5`}
+              />
+            )}
+          </Field>
+          <Field label="Notas" error={errors.notes} className="col-span-full">
+            {(field) => (
+              <textarea {...field} {...bind("notes")} rows={2} className={`${INPUT} py-2.5`} />
+            )}
+          </Field>
+        </div>
 
         <div className="mt-auto flex flex-wrap gap-2.5 pt-1">
           {errors.form && (
@@ -249,7 +251,7 @@ export function DebtEditor({ debt, onClose, onListChanged }: Props) {
         </div>
       </form>
       {debt && deleting && (
-        <DeleteDebt debt={debt} onKeep={() => setDeleting(false)} onDeleted={onListChanged} />
+        <DeleteDebt debt={debt} onKeep={() => setDeleting(false)} onDeleted={onClose} />
       )}
     </Dialog>
   );

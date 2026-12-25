@@ -15,17 +15,34 @@ import { formatMoney } from "../lib/money";
 
 export function DebtsPage() {
   const [editing, setEditing] = useState<Debt | "new" | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  function open(target: Debt | "new") {
+    setSaved(null);
+    setEditing(target);
+  }
+
+  function close() {
+    flushSync(() => setEditing(null));
+    // El navegador devuelve el foco a lo que abrió el formulario, que pudo desaparecer.
+    if (document.activeElement === document.body) document.querySelector("main")?.focus();
+  }
+
   return (
     <>
-      <DebtsContent onNew={() => setEditing("new")} onEdit={setEditing} />
+      <DebtsContent
+        saved={saved}
+        onFilter={() => setSaved(null)}
+        onNew={() => open("new")}
+        onEdit={open}
+      />
       {editing && (
         <DebtEditor
           debt={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
-          onListChanged={() => {
-            // El botón que abrió el formulario pudo desaparecer junto con la bienvenida.
-            flushSync(() => setEditing(null));
-            document.querySelector("main")?.focus();
+          onClose={close}
+          onSaved={(debt) => {
+            setSaved(debt.id);
+            close();
           }}
         />
       )}
@@ -33,21 +50,26 @@ export function DebtsPage() {
   );
 }
 
-type Actions = { onNew: () => void; onEdit: (debt: Debt) => void };
+type ContentProps = {
+  /** Última deuda guardada, hasta que cambian los filtros. */
+  saved: string | null;
+  onFilter: () => void;
+  onNew: () => void;
+  onEdit: (debt: Debt) => void;
+};
 
-function DebtsContent({ onNew, onEdit }: Actions) {
+function DebtsContent(props: ContentProps) {
   const debts = useDebts();
 
   const retry = <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />;
 
-  if (debts.data?.has_debts)
-    return <DebtsOverview all={debts.data} onNew={onNew} onEdit={onEdit} />;
+  if (debts.data?.has_debts) return <DebtsOverview all={debts.data} {...props} />;
   return (
     <Page>
       {debts.data && !debts.isError ? (
         <Message title="Todavía no tienes deudas registradas">
           Para empezar solo necesitas a quién le debes y cuánto. Lo demás lo puedes agregar después.
-          <Button look="primary" onClick={onNew} className="mt-8 block min-h-[52px]">
+          <Button look="primary" onClick={props.onNew} className="mt-8 block min-h-[52px]">
             Registrar mi primera deuda
           </Button>
         </Message>
@@ -66,10 +88,17 @@ function DebtsContent({ onNew, onEdit }: Actions) {
 }
 
 /** `all` son todas las deudas, sin filtrar: de ahí salen los acreedores que se pueden elegir. */
-function DebtsOverview({ all, onNew, onEdit }: { all: DebtList } & Actions) {
+function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList } & ContentProps) {
   const [filters, setFilters] = useState(NO_FILTERS);
-  const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
   const searchRef = useRef<HTMLInputElement>(null);
+  function change(values: Partial<Filters>) {
+    setFilters((now) => ({ ...now, ...values }));
+    onFilter();
+  }
+  function clear() {
+    change({ search: "", status: "", creditor: "" });
+    searchRef.current?.focus();
+  }
   const creditors = useMemo(() => creditorOptions(all.items), [all.items]);
   // Si el acreedor elegido ya no tiene deudas, deja de filtrar.
   const creditor = creditors.some((o) => o.value === filters.creditor) ? filters.creditor : "";
@@ -82,8 +111,10 @@ function DebtsOverview({ all, onNew, onEdit }: { all: DebtList } & Actions) {
   // Los datos provisionales son de la consulta anterior: tras un fallo no se muestran, y si la
   // respuesta tarda, se marcan como pendientes.
   const list = failed && missing ? undefined : debts.data;
-  const updating = !failed && (missing || search.trim() !== filters.search.trim());
+  const updating =
+    !failed && (missing || debts.isFetching || search.trim() !== filters.search.trim());
   const pending = useDebounced(updating, 300) && updating;
+  const hidden = saved && !updating && list && !list.items.some((debt) => debt.id === saved);
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(
@@ -137,14 +168,17 @@ function DebtsOverview({ all, onNew, onEdit }: { all: DebtList } & Actions) {
         searchRef={searchRef}
         onChange={change}
       />
+      {/* La región existe desde antes, para que los lectores de pantalla anuncien el mensaje. */}
+      <div role="status">
+        {hidden && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-linea-fuerte bg-panel-alto px-4 py-3">
+            <p>La deuda se guardó, pero no coincide con los filtros.</p>
+            <Button onClick={clear}>Ver todas</Button>
+          </div>
+        )}
+      </div>
       {list?.items.length === 0 ? (
-        <NoMatches
-          dimmed={pending}
-          onClear={() => {
-            change({ search: "", status: "", creditor: "" });
-            searchRef.current?.focus();
-          }}
-        />
+        <NoMatches dimmed={pending} onClear={clear} />
       ) : (
         <ul
           role="list"

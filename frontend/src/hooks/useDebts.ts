@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "../lib/api";
+import type { Body } from "../lib/debtForm";
 import type { Debt, DebtList, Institution } from "../lib/debts";
 
 /** `params` sale de `toParams`. Mientras llega otra consulta, se conserva el resultado anterior. */
@@ -26,7 +27,7 @@ export function useInstitutions() {
 /** Registra una deuda o, con `id`, guarda sus cambios. */
 export function useSaveDebt(id?: string) {
   return useMutation({
-    mutationFn: (body: Record<string, string | null>) =>
+    mutationFn: (body: Body) =>
       api<Debt>(id ? `/debts/${id}` : "/debts", {
         method: id ? "PATCH" : "POST",
         body: JSON.stringify(body),
@@ -46,6 +47,8 @@ export function useDeleteDebt(id: string) {
   });
 }
 
+const MAX_WAIT = 3000;
+
 /**
  * Espera a que la lista y el total estén al día. También se usa si algo falló, porque el cambio
  * pudo guardarse aunque no llegara la respuesta. Las consultas que no están a la vista se
@@ -55,6 +58,10 @@ function useRefreshDebts() {
   const client = useQueryClient();
   return () => {
     client.removeQueries({ queryKey: ["debts"], type: "inactive" });
-    return client.invalidateQueries({ queryKey: ["debts"] });
+    // El cambio ya está hecho: si la lista tarda, se sigue y la pantalla la marca como pendiente.
+    return Promise.race([
+      client.invalidateQueries({ queryKey: ["debts"] }),
+      new Promise<void>((resolve) => setTimeout(resolve, MAX_WAIT)),
+    ]);
   };
 }

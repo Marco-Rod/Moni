@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { useDeleteDebt } from "../hooks/useDebts";
 import type { Debt } from "../lib/debts";
@@ -14,9 +14,16 @@ export function DeleteDebt({ debt, onKeep, onDeleted }: Props) {
   const remove = useDeleteDebt(debt.id);
   const sending = useRef(false);
   const [failed, setFailed] = useState(false);
+  // Este botón puede quedar justo donde estaba el que abrió la confirmación: sin la espera, un
+  // doble clic borraría la deuda.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 700);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function confirm() {
-    if (sending.current) return;
+    if (!ready || sending.current) return;
     sending.current = true;
     setFailed(false);
     try {
@@ -70,7 +77,7 @@ export function DeleteDebt({ debt, onKeep, onDeleted }: Props) {
           </Button>
           <Button
             look="danger"
-            aria-disabled={remove.isPending}
+            aria-disabled={!ready || remove.isPending}
             onClick={confirm}
             className="min-h-[50px] flex-[1_1_150px]"
           >
