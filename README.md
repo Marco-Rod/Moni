@@ -20,7 +20,7 @@ curl localhost:8000/health/db   # {"status":"ok"}
 
 | Qué | Dónde |
 |---|---|
-| Web | http://localhost:5173 (por ahora solo muestra si la API responde) |
+| Web | http://localhost:5173 (lista de deudas; por ahora se registran desde la documentación de la API) |
 | API y su documentación | http://localhost:8000/docs |
 
 - **Contraseña de la base:** elígela antes del primer `make up`, con letras y números. PostgreSQL solo la lee al crear sus datos.

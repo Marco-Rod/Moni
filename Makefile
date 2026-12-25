@@ -49,8 +49,8 @@ fmt:             ## Formatea el código
 typecheck:       ## mypy
 	$(API_RUN) mypy app
 
-front-check:     ## Typecheck + build del frontend
-	$(WEB_RUN) sh -c "npm run typecheck && npm run build"
+front-check:     ## Typecheck, pruebas y build del frontend
+	$(WEB_RUN) sh -c "npm run typecheck && npm test && npm run build"
 
 check: lint typecheck test-unit front-check  ## Validaciones rápidas, sin PostgreSQL (LOCAL=1: sin Docker)
 

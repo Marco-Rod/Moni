@@ -39,7 +39,7 @@ Consulta los archivos actuales del repositorio y los documentos de arquitectura 
 | `make test-db-reset CONFIRM=moni-test` | **Destructivo:** borra los datos de pruebas |
 | `make lint` / `make fmt` | ruff check+format / autoformato |
 | `make typecheck` | mypy estricto (backend) |
-| `make front-check` | typecheck + build del frontend |
+| `make front-check` | typecheck, pruebas y build del frontend |
 | `make check` | lint + typecheck + test-unit + front-check, sin PostgreSQL (`LOCAL=1`: sin Docker) |
 | `make check-full` | `check` + integración + migraciones |
 | `make migration m="..."` | Genera migración Alembic |
