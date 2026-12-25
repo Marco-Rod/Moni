@@ -30,6 +30,7 @@ make test-db-init
 |---|---|
 | `make test-db-up` | Inicia el clúster |
 | `make test-db-init` | Ejecuta el bootstrap y lo verifica |
+| `make test-db-prepare` | Recrea `moni_test` con las migraciones actuales; borra sus datos. `make test-integration` lo ejecuta solo |
 | `make test-db-status` | Muestra el estado |
 | `make test-db-down` | Detiene el clúster y conserva los datos |
 | `make test-db-reset CONFIRM=moni-test` | **Destructivo:** borra el volumen de pruebas. Después repite `up` e `init` |
@@ -47,7 +48,7 @@ make test-db-init
 | Base | Contenido |
 |---|---|
 | `postgres` | Mantenimiento; aquí se conecta `moni_test_admin` |
-| `moni_test` | Base normal de pruebas. Aún no tiene tablas: su preparación va en un issue aparte |
+| `moni_test` | Base normal de pruebas, con las tablas de la app |
 | `moni_test_template` | Plantilla de las bases temporales `moni_test_tmp_<uuid>`, con pgvector y permisos listos |
 
 ## Identidad del entorno
@@ -63,7 +64,14 @@ Si cambias `TEST_ENV_ID` a propósito, ejecuta `make test-db-reset CONFIRM=moni-
 
 `migrated_connection` entrega una base temporal con todas las migraciones aplicadas.
 
-`moni_test` aún no tiene tablas, así que el aislamiento sobre tablas reales está pendiente.
+## Cómo se prepara `moni_test`
+
+1. `api_migrations` genera el SQL de las migraciones, sin conectarse a `moni_test`.
+2. `db_init` confirma la identidad del clúster, recrea la base y aplica ese SQL.
+
+Así la credencial de bootstrap nunca llega al código de la app. Las tablas son de `moni_test_admin`, que no puede conectarse a esta base, y `moni_test` solo puede leer y escribir datos.
+
+Las migraciones deben funcionar sin conexión (`alembic upgrade head --sql`): para cargar datos, usa `op.bulk_insert` o `op.execute`, no consultas que lean resultados.
 
 ## Bases temporales huérfanas
 
