@@ -24,6 +24,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 - [Catálogo de escenarios de deudas y pagos](specs/debt-scenarios.md)
 - [Especificación funcional de MVP-01](specs/debt-mvp-01.md)
 - [Criterios de aceptación de MVP-01](specs/debt-mvp-01-acceptance.md)
+- [MVP-02: abonos a deudas](specs/debt-mvp-02-payments.md) (borrador)
 
 ### Arquitectura
 - [Diseño conceptual del dominio de deudas](architecture/debt-domain-design.md)
