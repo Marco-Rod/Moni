@@ -15,6 +15,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 ## Documentos
 
 ### Producto
+- [Visión general de Moni](product/vision.md)
 - [Alcance y backlog del módulo de deudas](product/debt-module-scope.md)
 - [Alcance de MVP-01: registro y consulta de deudas](product/debt-mvp-01-scope.md)
 
@@ -41,6 +42,7 @@ Cada requisito debe tener prioridad, complejidad estimada, justificación, depen
 - [ADR-0008: aislamiento de la base de datos de pruebas](decisions/0008-test-database-isolation.md)
 
 ### Planificación
+- [Roadmap general](roadmap.md)
 - [Roadmap de implementación del módulo de deudas](planning/debt-module-roadmap.md)
 
 
@@ -66,6 +68,6 @@ Si existe una contradicción, no debe resolverse ampliando el alcance por infere
 5. No documentar como implementado lo que solo está planeado o diseñado.
 6. Las extensiones futuras deben tener puntos de extensión razonables, pero no justificar abstracciones genéricas sin un caso concreto.
 
-## Estado de esta entrega
+## Estado de MVP-01
 
-MVP-01 tiene alcance funcional y criterios de aceptación aprobados. Esta entrega solo versiona documentación; no modifica código, modelos, migraciones ni configuración y no afirma que la funcionalidad esté implementada.
+MVP-01 tiene alcance funcional y criterios de aceptación aprobados. Su API está implementada; falta la pantalla.

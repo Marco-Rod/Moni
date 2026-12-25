@@ -2,6 +2,8 @@
 
 Cada fase se desglosa en issues pequeños. Marcar al cerrar.
 
+Es dirección futura: aparecer aquí no autoriza construirlo (ver la [visión](product/vision.md)).
+
 - [ ] **Fase 0: Fundaciones** — repo, CI, reglas de rama, migración inicial, `frontend/package-lock.json`, `make check` verde
 - [ ] **Fase 1: MVP sin IA** — CRUD de categorías, transacciones, obligaciones y deudas; dashboard mensual
 - [ ] **Fase 2: Cálculos** — presupuestos, alertas, ratio de endeudamiento, simulador avalancha/bola de nieve
