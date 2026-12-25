@@ -64,9 +64,15 @@ function DebtsContent(props: ContentProps) {
   const retry = <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />;
 
   if (debts.data?.has_debts) return <DebtsOverview all={debts.data} {...props} />;
+  // Se registró la primera deuda y la lista aún no llega: la bienvenida parecería un fallo.
+  const arriving = props.saved && debts.isFetching;
   return (
     <Page>
-      {debts.data && !debts.isError ? (
+      {arriving ? (
+        <p role="status" className="text-tenue">
+          La deuda se guardó. Actualizando tu lista…
+        </p>
+      ) : debts.data && !debts.isError ? (
         <Message title="Todavía no tienes deudas registradas">
           Para empezar solo necesitas a quién le debes y cuánto. Lo demás lo puedes agregar después.
           <Button look="primary" onClick={props.onNew} className="mt-8 block min-h-[52px]">
@@ -114,7 +120,12 @@ function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList 
   const updating =
     !failed && (missing || debts.isFetching || search.trim() !== filters.search.trim());
   const pending = useDebounced(updating, 300) && updating;
-  const hidden = saved && !updating && list && !list.items.some((debt) => debt.id === saved);
+  const hidden =
+    saved &&
+    !updating &&
+    !failed &&
+    list?.filtered &&
+    !list.items.some((debt) => debt.id === saved);
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(

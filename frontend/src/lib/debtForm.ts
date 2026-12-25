@@ -61,11 +61,16 @@ export function toBody(form: DebtForm): Body {
   return body;
 }
 
-/** Solo lo que cambió, para no deshacer cambios guardados después de cargar la lista. */
-export function changes(debt: Debt, form: DebtForm): Body {
+/**
+ * Solo lo que cambió, para no deshacer cambios guardados después de cargar la lista. `tried` son
+ * los campos de un intento fallido: pudieron guardarse, así que se envían siempre.
+ */
+export function changes(debt: Debt, form: DebtForm, tried: string[] = []): Body {
   const before = toBody(toForm(debt));
   const after = toBody(form);
-  const changed = Object.entries(after).filter(([field, value]) => value !== before[field]);
+  const changed = Object.entries(after).filter(
+    ([field, value]) => value !== before[field] || tried.includes(field),
+  );
   const body = Object.fromEntries(changed);
   // El acreedor son dos campos que siempre viajan juntos.
   if ("creditor_id" in body || "custom_creditor_name" in body) {
