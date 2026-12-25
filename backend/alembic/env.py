@@ -1,14 +1,15 @@
+import os
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import Connection, create_engine, pool
 
 from alembic import context
 from app.config import settings
+from app.migration_url import resolve_migration_url
 from app.models import Base
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
 target_metadata = Base.metadata
 
 
@@ -22,7 +23,7 @@ def render_item(type_: str, obj: Any, autogen_context: Any) -> str | bool:
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=settings.database_url,
+        url=resolve_migration_url(os.environ, settings.database_url),
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
@@ -32,21 +33,26 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
-def run_migrations_online() -> None:
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
+def _run(connection: Connection) -> None:
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_type=True,
+        render_item=render_item,
     )
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            compare_type=True,
-            render_item=render_item,
-        )
-        with context.begin_transaction():
-            context.run_migrations()
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    """Prioridad: conexión explícita del llamador, URL de pruebas, URL de desarrollo."""
+    explicit: Connection | None = config.attributes.get("connection")
+    if explicit is not None:
+        _run(explicit)
+        return
+    url = resolve_migration_url(os.environ, settings.database_url)
+    with create_engine(url, poolclass=pool.NullPool).connect() as connection:
+        _run(connection)
 
 
 if context.is_offline_mode():

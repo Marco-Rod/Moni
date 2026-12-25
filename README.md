@@ -18,7 +18,9 @@ curl localhost:8000/health
 ```
 
 ## Comandos
-`make help` lista todo. Antes de abrir un PR: `make check`.
+`make help` lista todo. Antes de abrir un PR: `make check`, que no necesita PostgreSQL.
+
+Para correrlo también sin Docker, usa `make check LOCAL=1` con Python 3.12, `pip install -e "backend[dev]"` y `npm ci` en `frontend/`.
 
 ## Para humanos y agentes
 Empieza por [`AGENTS.md`](AGENTS.md). El contexto vive en el repo: `docs/` y los issues de GitHub.
