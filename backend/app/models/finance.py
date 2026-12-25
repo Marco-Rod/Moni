@@ -15,7 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
 
@@ -130,6 +130,12 @@ class Debt(Base, IdMixin, TimestampMixin):
     due_date: Mapped[date | None] = mapped_column(Date)
     annual_rate_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
     notes: Mapped[str | None] = mapped_column(Text)
+
+    institution: Mapped[CreditorInstitution | None] = relationship(lazy="joined")
+
+    @property
+    def creditor(self) -> str:
+        return self.institution.name if self.institution else self.custom_creditor or ""
 
 
 class DebtPayment(Base, IdMixin, TimestampMixin):
