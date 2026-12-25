@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { Button } from "../components/Button";
+import { DebtEditor } from "../components/DebtEditor";
 import { DebtFilters } from "../components/DebtFilters";
 import { DebtRow } from "../components/DebtRow";
 import { DebtWall } from "../components/DebtWall";
@@ -11,16 +14,70 @@ import { creditorOptions, type Filters, NO_FILTERS, toParams } from "../lib/filt
 import { formatMoney } from "../lib/money";
 
 export function DebtsPage() {
+  const [editing, setEditing] = useState<Debt | "new" | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  function open(target: Debt | "new") {
+    setSaved(null);
+    setEditing(target);
+  }
+
+  function close() {
+    flushSync(() => setEditing(null));
+    // El navegador devuelve el foco a lo que abrió el formulario, que pudo desaparecer.
+    if (document.activeElement === document.body) document.querySelector("main")?.focus();
+  }
+
+  return (
+    <>
+      <DebtsContent
+        saved={saved}
+        onFilter={() => setSaved(null)}
+        onNew={() => open("new")}
+        onEdit={open}
+      />
+      {editing && (
+        <DebtEditor
+          debt={editing === "new" ? undefined : editing}
+          onClose={close}
+          onSaved={(debt) => {
+            setSaved(debt.id);
+            close();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+type ContentProps = {
+  /** Última deuda guardada, hasta que cambian los filtros. */
+  saved: string | null;
+  onFilter: () => void;
+  onNew: () => void;
+  onEdit: (debt: Debt) => void;
+};
+
+function DebtsContent(props: ContentProps) {
   const debts = useDebts();
 
   const retry = <RetryButton busy={debts.isFetching} onClick={() => debts.refetch()} />;
 
-  if (debts.data?.has_debts) return <DebtsOverview all={debts.data} />;
+  if (debts.data?.has_debts) return <DebtsOverview all={debts.data} {...props} />;
+  // Se registró la primera deuda y la lista aún no llega: la bienvenida parecería un fallo.
+  const arriving = props.saved && debts.isFetching;
   return (
     <Page>
-      {debts.data && !debts.isError ? (
+      {arriving ? (
+        <p role="status" className="text-tenue">
+          La deuda se guardó. Actualizando tu lista…
+        </p>
+      ) : debts.data && !debts.isError ? (
         <Message title="Todavía no tienes deudas registradas">
-          Cuando registres la primera, aquí verás a quién le debes, cuánto y para cuándo.
+          Para empezar solo necesitas a quién le debes y cuánto. Lo demás lo puedes agregar después.
+          <Button look="primary" onClick={props.onNew} className="mt-8 block min-h-[52px]">
+            Registrar mi primera deuda
+          </Button>
         </Message>
       ) : debts.errorUpdateCount > 0 ? (
         <Message title="No pudimos cargar tus deudas" alert>
@@ -37,10 +94,17 @@ export function DebtsPage() {
 }
 
 /** `all` son todas las deudas, sin filtrar: de ahí salen los acreedores que se pueden elegir. */
-function DebtsOverview({ all }: { all: DebtList }) {
+function DebtsOverview({ all, saved, onFilter, onNew, onEdit }: { all: DebtList } & ContentProps) {
   const [filters, setFilters] = useState(NO_FILTERS);
-  const change = (values: Partial<Filters>) => setFilters((now) => ({ ...now, ...values }));
   const searchRef = useRef<HTMLInputElement>(null);
+  function change(values: Partial<Filters>) {
+    setFilters((now) => ({ ...now, ...values }));
+    onFilter();
+  }
+  function clear() {
+    change({ search: "", status: "", creditor: "" });
+    searchRef.current?.focus();
+  }
   const creditors = useMemo(() => creditorOptions(all.items), [all.items]);
   // Si el acreedor elegido ya no tiene deudas, deja de filtrar.
   const creditor = creditors.some((o) => o.value === filters.creditor) ? filters.creditor : "";
@@ -53,8 +117,15 @@ function DebtsOverview({ all }: { all: DebtList }) {
   // Los datos provisionales son de la consulta anterior: tras un fallo no se muestran, y si la
   // respuesta tarda, se marcan como pendientes.
   const list = failed && missing ? undefined : debts.data;
-  const updating = !failed && (missing || search.trim() !== filters.search.trim());
+  const updating =
+    !failed && (missing || debts.isFetching || search.trim() !== filters.search.trim());
   const pending = useDebounced(updating, 300) && updating;
+  const hidden =
+    saved &&
+    !updating &&
+    !failed &&
+    list?.filtered &&
+    !list.items.some((debt) => debt.id === saved);
   const institutions = useInstitutions();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const kinds = useMemo(
@@ -72,7 +143,14 @@ function DebtsOverview({ all }: { all: DebtList }) {
   );
 
   return (
-    <Page wall={wall}>
+    <Page
+      wall={wall}
+      action={
+        <Button look="primary" onClick={onNew}>
+          Registrar deuda
+        </Button>
+      }
+    >
       {failed && (
         <ErrorNotice
           text={
@@ -101,14 +179,17 @@ function DebtsOverview({ all }: { all: DebtList }) {
         searchRef={searchRef}
         onChange={change}
       />
+      {/* La región existe desde antes, para que los lectores de pantalla anuncien el mensaje. */}
+      <div role="status">
+        {hidden && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-linea-fuerte bg-panel-alto px-4 py-3">
+            <p>La deuda se guardó, pero no coincide con los filtros.</p>
+            <Button onClick={clear}>Ver todas</Button>
+          </div>
+        )}
+      </div>
       {list?.items.length === 0 ? (
-        <NoMatches
-          dimmed={pending}
-          onClear={() => {
-            change({ search: "", status: "", creditor: "" });
-            searchRef.current?.focus();
-          }}
-        />
+        <NoMatches dimmed={pending} onClear={clear} />
       ) : (
         <ul
           role="list"
@@ -117,7 +198,13 @@ function DebtsOverview({ all }: { all: DebtList }) {
           className={`mt-6 flex flex-col gap-2 ${pending ? "opacity-40" : ""}`}
         >
           {list?.items.map((debt) => (
-            <DebtRow key={debt.id} debt={debt} tone={toneOf(debt)} onHighlight={setHighlighted} />
+            <DebtRow
+              key={debt.id}
+              debt={debt}
+              tone={toneOf(debt)}
+              onHighlight={setHighlighted}
+              onEdit={onEdit}
+            />
           ))}
         </ul>
       )}
@@ -160,20 +247,26 @@ function NoMatches({ dimmed, onClear }: { dimmed: boolean; onClear: () => void }
   );
 }
 
-function Page({ wall, children }: { wall?: React.ReactNode; children: React.ReactNode }) {
+type PageProps = { wall?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode };
+
+function Page({ wall, action, children }: PageProps) {
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <header className="border-b border-linea px-4 py-4 text-[23px] leading-none font-semibold tracking-[-0.03em] md:hidden">
-        Moni
-      </header>
-      {wall && <div className="contents max-md:block max-md:px-[16px] max-md:pt-6">{wall}</div>}
-      <main className="min-w-0 flex-1 px-[16px] pt-5 pb-8 md:px-[clamp(28px,3vw,40px)] md:pt-[30px] md:pb-10">
-        <p
-          aria-hidden="true"
-          className="mb-8 hidden text-[29px] leading-none font-semibold tracking-[-0.03em] md:block"
-        >
+    <div className="grid min-h-screen grid-rows-[auto_auto_1fr] md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[16px] max-md:border-b max-md:border-linea max-md:py-2.5 md:col-start-2 md:px-[clamp(28px,3vw,40px)] md:pt-[22px]">
+        <p className="flex min-h-11 items-center text-[23px] leading-none font-semibold tracking-[-0.03em] md:text-[29px]">
           Moni
         </p>
+        {action}
+      </header>
+      {wall && (
+        <div className="max-md:px-[16px] max-md:pt-6 md:col-start-1 md:row-span-2 md:row-start-1 md:flex">
+          {wall}
+        </div>
+      )}
+      <main
+        tabIndex={-1}
+        className="min-w-0 px-[16px] pt-5 pb-8 outline-none max-md:row-start-3 md:col-start-2 md:px-[clamp(28px,3vw,40px)] md:pt-6 md:pb-10"
+      >
         {children}
       </main>
     </div>
@@ -186,16 +279,6 @@ function RetryButton({ busy, onClick }: { busy: boolean; onClick: () => void }) 
     <Button aria-disabled={busy} onClick={() => !busy && onClick()}>
       {busy ? "Reintentando…" : "Reintentar"}
     </Button>
-  );
-}
-
-function Button(props: React.ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      className="min-h-11 cursor-pointer rounded-[5px] border border-linea-fuerte bg-boton px-5 text-base font-semibold text-texto"
-      {...props}
-    />
   );
 }
 

@@ -70,4 +70,4 @@ Si existe una contradicción, no debe resolverse ampliando el alcance por infere
 
 ## Estado de MVP-01
 
-MVP-01 tiene alcance funcional y criterios de aceptación aprobados. Su API está implementada. La pantalla ya permite consultar, buscar, filtrar y ordenar; faltan registrar, editar y eliminar.
+MVP-01 tiene alcance funcional y criterios de aceptación aprobados. Su API está implementada. La pantalla ya permite registrar, editar, consultar, buscar, filtrar y ordenar; falta eliminar.
