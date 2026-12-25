@@ -45,21 +45,39 @@ export function toForm(debt?: Debt): DebtForm {
   };
 }
 
+export type Body = Record<string, string | null>;
+
 /** Lo que espera la API. Los importes viajan como texto; un campo vacío, como `null`. */
-export function toBody(form: DebtForm): Record<string, string | null> {
+export function toBody(form: DebtForm): Body {
   const other = form.creditor === OTHER;
-  const body: Record<string, string | null> = {
+  const body: Body = {
     creditor_id: other ? null : form.creditor,
     custom_creditor_name: other ? form.custom_creditor_name.trim() : null,
-    current_balance: cleanNumber(form.current_balance),
+    current_balance: cleanMoney(form.current_balance),
   };
   for (const field of OPTIONAL) body[field] = form[field].trim() || null;
-  if (body.original_amount) body.original_amount = cleanNumber(body.original_amount);
-  if (body.annual_rate_pct) body.annual_rate_pct = cleanNumber(body.annual_rate_pct);
+  body.original_amount = cleanMoney(form.original_amount) || null;
+  body.annual_rate_pct = cleanRate(form.annual_rate_pct) || null;
   return body;
 }
 
-/** Lo que falta o no es un número. Las demás reglas las aplica la API. */
+/** Solo lo que cambió, para no deshacer cambios guardados después de cargar la lista. */
+export function changes(debt: Debt, form: DebtForm): Body {
+  const before = toBody(toForm(debt));
+  const after = toBody(form);
+  const changed = Object.entries(after).filter(([field, value]) => value !== before[field]);
+  const body = Object.fromEntries(changed);
+  // El acreedor son dos campos que siempre viajan juntos.
+  if ("creditor_id" in body || "custom_creditor_name" in body) {
+    body.creditor_id = after.creditor_id;
+    body.custom_creditor_name = after.custom_creditor_name;
+  }
+  return body;
+}
+
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+
+/** Lo que falta o no se entiende. Las demás reglas las aplica la API. */
 export function findErrors(form: DebtForm): Errors {
   const errors: Errors = {};
   if (!form.creditor) errors.creditor = "Elige a quién le debes.";
@@ -67,28 +85,41 @@ export function findErrors(form: DebtForm): Errors {
     errors.custom_creditor_name = "Escribe el nombre de la persona o institución.";
   }
   if (!form.current_balance.trim()) errors.current_balance = "Escribe cuánto debes.";
-  for (const field of ["current_balance", "original_amount", "annual_rate_pct"] as const) {
-    if (form[field].trim() && !/^-?\d+(\.\d+)?$/.test(cleanNumber(form[field]))) {
-      errors[field] =
-        `Escribe solo números, por ejemplo ${field === "annual_rate_pct" ? "45.5" : "1234.50"}.`;
+  for (const field of ["current_balance", "original_amount"] as const) {
+    if (form[field].trim() && !DECIMAL.test(cleanMoney(form[field]))) {
+      errors[field] = "Escribe solo números, por ejemplo 1234.50.";
     }
+  }
+  if (form.annual_rate_pct.trim() && !DECIMAL.test(cleanRate(form.annual_rate_pct))) {
+    errors.annual_rate_pct = "Escribe solo números, por ejemplo 45.5.";
+  }
+  for (const field of ["due_date", "acquired_on"] as const) {
+    // Al teclear «27», el navegador entrega el año 0027.
+    if (form[field] && form[field] < "1900") errors[field] = "Escribe el año con cuatro dígitos.";
   }
   return errors;
 }
 
 /**
- * Quita `$`, `%`, espacios y comas de miles. «1,5» se deja como está, para que se rechace en vez
- * de convertirse en 15.
+ * Quita `$` al inicio y comas de miles. Lo que podría leerse de dos formas, como «1,5», «0,500» o
+ * «1 5», se deja igual para que se rechace en vez de adivinar.
  */
-function cleanNumber(text: string): string {
-  const clean = text.replace(/[$%\s]/g, "");
-  return /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(clean) ? clean.replaceAll(",", "") : clean;
+function cleanMoney(text: string): string {
+  const clean = text.trim().replace(/^\$\s*/, "");
+  return /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(clean) ? clean.replaceAll(",", "") : clean;
 }
 
+const cleanRate = (text: string) => text.trim().replace(/\s*%$/, "");
+
 /** Errores de la API, con los nombres de campo del formulario. */
-export function fromApi(error: unknown): Errors {
+export function fromApi(error: unknown, creating: boolean): Errors {
   if (!(error instanceof ApiError) || error.status >= 500) {
-    return { form: "No pudimos guardar la deuda. Revisa que la API de Moni esté encendida." };
+    // Pudo guardarse aunque se perdiera la respuesta: repetir a ciegas duplicaría la deuda.
+    return {
+      form: creating
+        ? "No pudimos confirmar si la deuda se guardó. Revisa tu lista antes de volver a intentarlo."
+        : "No pudimos guardar los cambios. Revisa que la API de Moni esté encendida.",
+    };
   }
   const { creditor_id, ...fields } = error.fields;
   const errors: Errors = { ...fields };

@@ -42,7 +42,11 @@ const STORED = {
 type Sent = { method: string; path: string; body: Record<string, string | null> };
 
 /** API simulada: `respond` contesta al guardar; por defecto, guarda. */
-function show(items: object[], respond?: (sent: Sent) => Response | Promise<Response>) {
+function show(
+  items: object[],
+  respond?: (sent: Sent) => Response | Promise<Response>,
+  institutions = () => Response.json(INSTITUTIONS),
+) {
   const sent: Sent[] = [];
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const path = url.replace("/api", "");
@@ -51,15 +55,21 @@ function show(items: object[], respond?: (sent: Sent) => Response | Promise<Resp
       sent.push(request);
       const response = await respond?.(request);
       if (response) return response;
-      items = [...items.filter((item) => item !== STORED), { ...STORED, ...request.body, id: "n" }];
+      const kept = init.method === "POST" ? items : items.filter((item) => item !== STORED);
+      items = [...kept, { ...STORED, ...request.body, id: "n" }];
       return Response.json(items.at(-1));
     }
-    if (path === "/creditor-institutions") return Response.json(INSTITUTIONS);
+    if (path === "/creditor-institutions") return institutions();
+    if (path.includes("status=overdue")) {
+      return Response.json({ items: [], total: "0.00", filtered: true, has_debts: true });
+    }
     const total = `${items.length}00.00`;
     return Response.json({ items, total, filtered: false, has_debts: items.length > 0 });
   });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <DebtsPage />
     </QueryClientProvider>,
   );
@@ -78,7 +88,7 @@ const submit = () => fireEvent.submit(document.querySelector("form")!);
 test("registra la primera deuda solo con acreedor y saldo", async () => {
   const sent = show([]);
   await openNew();
-  expect(screen.queryByLabelText("Notas")).toBeNull();
+  expect(screen.getByLabelText("Notas").closest("[hidden]")).toBeTruthy();
   type(/A quién/, "id-bbva");
   type(/Cuánto debes/, "$1,500.50");
   submit();
@@ -162,7 +172,7 @@ test("si la API no responde, lo explica y permite volver a intentar", async () =
   type(/A quién/, "id-bbva");
   type(/Cuánto debes/, "10");
   submit();
-  expect((await screen.findByRole("alert")).textContent).toContain("No pudimos guardar");
+  expect((await screen.findByRole("alert")).textContent).toContain("Revisa tu lista");
   up = true;
   submit();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -175,27 +185,100 @@ test("edita con los datos guardados, sin abrir los opcionales", async () => {
   await screen.findByRole("option", { name: "BBVA" });
   expect(screen.getByLabelText<HTMLInputElement>(/Nombre de la persona/).value).toBe("Mamá");
   expect(screen.getByLabelText<HTMLInputElement>(/Cuánto debes/).value).toBe("1500.00");
-  expect(screen.queryByLabelText("Notas")).toBeNull();
+  expect(screen.getByLabelText("Notas").closest("[hidden]")).toBeTruthy();
   press("Datos opcionales (3 con información)");
   expect(screen.getByLabelText<HTMLInputElement>(/Interés/).value).toBe("45.5");
   type("Nombre de la deuda", "");
   type(/A quién/, "id-klar");
   submit();
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Solo lo que cambió: enviar todo podría deshacer algo guardado en otra pestaña.
   expect(sent[0]).toEqual({
     method: "PATCH",
     path: "/debts/d1",
-    body: {
-      creditor_id: "id-klar",
-      custom_creditor_name: null,
-      current_balance: "1500.00",
-      name: null,
-      due_date: "2027-01-08",
-      acquired_on: null,
-      original_amount: null,
-      annual_rate_pct: "45.5",
-      description: null,
-      notes: null,
-    },
+    body: { creditor_id: "id-klar", custom_creditor_name: null, name: null },
   });
+});
+
+const openEdit = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Editar deuda con Mamá, Mudanza" }));
+
+test("guardar sin cambios cierra sin llamar a la API", async () => {
+  const sent = show([STORED]);
+  await openEdit();
+  submit();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(sent).toHaveLength(0);
+});
+
+test("una fecha a medias no se pierde, aunque la sección esté cerrada", async () => {
+  const sent = show([STORED]);
+  await openEdit();
+  type(/Fecha límite/, "");
+  const field = screen.getByLabelText(/Fecha límite/);
+  Object.defineProperty(field, "validity", { value: { badInput: true } });
+  submit();
+  expect(await screen.findByText("Completa la fecha o bórrala.")).toBeTruthy();
+  expect(field.closest("[hidden]")).toBeNull();
+  expect(sent).toHaveLength(0);
+});
+
+test("si el catálogo no carga, conserva el acreedor y ofrece «Otros»", async () => {
+  const debt = { ...STORED, creditor: "BBVA", creditor_id: "id-bbva", custom_creditor_name: null };
+  show([debt], undefined, () => new Response(null, { status: 500 }));
+  fireEvent.click(await screen.findByRole("button", { name: "Editar deuda con BBVA, Mudanza" }));
+  const select = screen.getByLabelText<HTMLSelectElement>(/A quién/);
+  expect(select.selectedOptions[0].textContent).toBe("BBVA");
+  await waitFor(
+    () => expect(screen.getByText(/No pudimos cargar las instituciones/)).toBeTruthy(),
+    {
+      timeout: 3000,
+    },
+  );
+});
+
+test("mientras guarda, ni Esc ni el navegador cierran el formulario", async () => {
+  show([], () => new Promise(() => {}));
+  await openNew();
+  type(/A quién/, "id-bbva");
+  type(/Cuánto debes/, "10");
+  submit();
+  await screen.findByRole("button", { name: "Guardando…" });
+  const dialog = screen.getByRole<HTMLDialogElement>("dialog");
+  expect(fireEvent.keyDown(dialog, { key: "Escape" })).toBe(false);
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  dialog.close();
+  fireEvent(dialog, new Event("close"));
+  expect(dialog.open).toBe(true);
+});
+
+test("avisa si la deuda guardada queda oculta por los filtros", async () => {
+  show([STORED]);
+  await openEdit();
+  press("Cancelar");
+  press("Vencidas");
+  await screen.findByRole("heading", { name: "Ninguna deuda coincide" });
+  press("Registrar deuda");
+  await screen.findByRole("option", { name: "BBVA" });
+  type(/A quién/, "id-bbva");
+  type(/Cuánto debes/, "10");
+  submit();
+  expect(await screen.findByText(/se guardó, pero no coincide con los filtros/)).toBeTruthy();
+  press("Ver todas");
+  expect(await screen.findByText("$200.00")).toBeTruthy();
+  expect(screen.queryByText(/se guardó, pero/)).toBeNull();
+});
+
+test("si la respuesta se pierde, la lista se actualiza por si se guardó", async () => {
+  const items: object[] = [];
+  show(items, () => {
+    items.push(STORED);
+    return Promise.reject(new TypeError("sin conexión"));
+  });
+  await openNew();
+  type(/A quién/, "id-bbva");
+  type(/Cuánto debes/, "10");
+  submit();
+  expect((await screen.findByRole("alert")).textContent).toContain("Revisa tu lista");
+  expect(screen.getByRole("button", { name: "Editar deuda con Mamá, Mudanza" })).toBeTruthy();
 });
