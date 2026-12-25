@@ -129,9 +129,15 @@ class TemporaryDatabases:
         self._verify_anchor()
         name = f"moni_test_tmp_{uuid.uuid4().hex}"
         self._anchor.execute(text(f'CREATE DATABASE "{name}" TEMPLATE {TEMPLATE}'))
-        # PostgreSQL no copia los permisos de la base al clonarla.
-        self._anchor.execute(text(f'REVOKE ALL ON DATABASE "{name}" FROM PUBLIC'))
-        self._anchor.execute(text(f'GRANT CONNECT ON DATABASE "{name}" TO {NORMAL_USER}'))
+        try:
+            # PostgreSQL no copia los permisos de la base al clonarla.
+            self._anchor.execute(text(f'REVOKE ALL ON DATABASE "{name}" FROM PUBLIC'))
+            self._anchor.execute(text(f'GRANT CONNECT ON DATABASE "{name}" TO {NORMAL_USER}'))
+        except DBAPIError as error:
+            raise UnsafeTestDatabaseError(
+                f"{name} quedó a medias: revísala a mano (ver docs/testing.md). "
+                f"Motivo: {error.orig}"
+            ) from error
         self._verify_temporary(name)
         return name
 

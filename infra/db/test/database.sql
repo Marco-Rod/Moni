@@ -7,7 +7,7 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 SELECT current_database() <> 'postgres' AS app \gset
 
 \if :app
-CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS vector SCHEMA public;
 GRANT USAGE ON SCHEMA public TO moni_test;
 ALTER DEFAULT PRIVILEGES FOR ROLE moni_test_admin IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO moni_test;

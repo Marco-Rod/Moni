@@ -53,7 +53,7 @@ make test-db-init
 
 ## Identidad del entorno
 
-Cada base guarda en `moni_test_env.marker` el `TEST_ENV_ID`, el `system_identifier` del clúster y su propio nombre. Las temporales conservan el de la plantilla, que indica su origen. Antes de tocar roles o bases, el bootstrap revisa el marcador de `postgres` y se detiene si no coincide, o si falta y el clúster ya contiene otras bases. Después revisa el de cada base antes de cambiarla.
+Cada base guarda en `moni_test_env.marker` el `TEST_ENV_ID`, el `system_identifier` del clúster y su propio nombre. Las temporales conservan el de la plantilla, que indica su origen. Antes de tocar roles o bases, el bootstrap revisa el marcador de `postgres` y se detiene si no coincide, o si falta y el clúster ya contiene otras bases. Después revisa el marcador y el propietario de cada base antes de cambiarla, y rechaza una sin marcador que ya tenga tablas.
 
 Si cambias `TEST_ENV_ID` a propósito, ejecuta `make test-db-reset CONFIRM=moni-test`. Si cambias `TEST_BOOTSTRAP_PASSWORD`, también: PostgreSQL solo la lee al crear el volumen.
 

@@ -17,7 +17,7 @@ Las pruebas crean, migran y borran bases. Un error de configuración no debe alc
 
 ## Consecuencias
 - Una prueba interrumpida puede dejar una base temporal, que se revisa y borra a mano.
-- `moni_test_admin` podría modificar la plantilla, por ser su propietario. Es un riesgo aceptado: solo afecta a bases desechables.
+- `moni_test_admin` podría modificar la plantilla, por ser su propietario. El bootstrap, que entra como superusuario, fija su `search_path` para no ejecutar nada que haya dejado ahí.
 - Las pruebas con base de datos siguen fuera del CI.
 
 El funcionamiento está en [`testing.md`](../testing.md).

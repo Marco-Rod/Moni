@@ -11,6 +11,20 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'El clúster no tiene marcador y ya contiene bases: no parece el de pruebas.';
   END IF;
+  IF to_regclass('moni_test_env.marker') IS NULL AND EXISTS (
+    SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+  ) THEN
+    RAISE EXCEPTION '% no tiene marcador y ya contiene tablas: no parece de pruebas.', current_database();
+  END IF;
+  IF NOT EXISTS (
+    SELECT FROM pg_database WHERE datname = current_database() AND (
+      pg_get_userbyid(datdba) = session_user
+      OR (datname = 'moni_test_template' AND pg_get_userbyid(datdba) = 'moni_test_admin')
+    )
+  ) THEN
+    RAISE EXCEPTION '% tiene un propietario inesperado.', current_database();
+  END IF;
 END $$;
 
 CREATE SCHEMA IF NOT EXISTS moni_test_env;
@@ -19,14 +33,13 @@ CREATE TABLE IF NOT EXISTS moni_test_env.marker (
   env_id uuid NOT NULL,
   system_identifier text NOT NULL
 );
--- Los entornos creados antes del ADR-0008 no tienen esta columna.
-ALTER TABLE moni_test_env.marker ADD COLUMN IF NOT EXISTS database_name text;
-INSERT INTO moni_test_env.marker (env_id, system_identifier, database_name)
-SELECT current_setting('moni.env_id')::uuid, system_identifier::text, current_database()
-FROM pg_control_system()
+-- Los entornos creados antes del ADR-0008 no tienen esta columna. El valor por defecto permite
+-- seguir usando el mismo entorno desde ramas con la versión anterior de este archivo.
+ALTER TABLE moni_test_env.marker
+  ADD COLUMN IF NOT EXISTS database_name text NOT NULL DEFAULT current_database();
+INSERT INTO moni_test_env.marker (env_id, system_identifier)
+SELECT current_setting('moni.env_id')::uuid, system_identifier::text FROM pg_control_system()
 ON CONFLICT DO NOTHING;
-UPDATE moni_test_env.marker SET database_name = current_database() WHERE database_name IS NULL;
-ALTER TABLE moni_test_env.marker ALTER COLUMN database_name SET NOT NULL;
 
 DO $$
 BEGIN

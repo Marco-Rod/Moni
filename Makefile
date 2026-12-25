@@ -72,8 +72,10 @@ pull-models:     ## Descarga modelos de Ollama definidos en .env
 
 # Las pruebas no encienden PostgreSQL por su cuenta: hacerlo es un paso explícito.
 test-db-check:
-	@[ -n "$$($(TEST_COMPOSE) ps --status running -q db_test)" ] || \
-	{ echo "El PostgreSQL de pruebas está apagado. Ejecuta: make test-db-up"; exit 1; }
+	@health=$$($(TEST_COMPOSE) ps --format '{{.Health}}' db_test) || \
+	{ echo "No se pudo consultar el entorno de pruebas: revisa Docker y .env.test"; exit 1; }; \
+	[ "$$health" = healthy ] || \
+	{ echo "El PostgreSQL de pruebas está apagado o aún no está listo. Ejecuta: make test-db-up"; exit 1; }
 
 test-db-up:      ## Inicia el PostgreSQL de pruebas
 	$(TEST_COMPOSE) up -d --wait db_test
