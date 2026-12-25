@@ -43,4 +43,5 @@ plugins = ["pydantic.mypy"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# `pytest` a secas corre solo las unitarias; las demás exigen el entorno de docs/testing.md.
+testpaths = ["tests/unit"]

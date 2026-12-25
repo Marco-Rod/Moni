@@ -31,13 +31,16 @@ Consulta los archivos actuales del repositorio y los documentos de arquitectura 
 |---|---|
 | `make up` / `make down` | Levanta / detiene servicios |
 | `make test-unit` | Pruebas unitarias, sin PostgreSQL |
-| `make test` | Suite completa (por ahora, solo unitarias) |
+| `make test-integration` | Pruebas de integración con el PostgreSQL de pruebas |
+| `make test-migrations` | Pruebas de migraciones en bases temporales |
+| `make test` | Unitarias, integración y migraciones |
 | `make test-db-up` / `-init` / `-status` / `-down` | PostgreSQL de pruebas (ver `docs/testing.md`) |
 | `make test-db-reset CONFIRM=moni-test` | **Destructivo:** borra los datos de pruebas |
 | `make lint` / `make fmt` | ruff check+format / autoformato |
 | `make typecheck` | mypy estricto (backend) |
 | `make front-check` | typecheck + build del frontend |
 | `make check` | lint + typecheck + test-unit + front-check, sin PostgreSQL (`LOCAL=1`: sin Docker) |
+| `make check-full` | `check` + integración + migraciones |
 | `make migration m="..."` | Genera migración Alembic |
 | `make migrate` | Aplica migraciones |
 
@@ -90,7 +93,7 @@ La lógica de negocio va en servicios, no en routers ni modelos.
 
 ## Definición de terminado
 - [ ] Cumple criterios de aceptación aprobados.
-- [ ] `make check` verde cuando aplique.
+- [ ] `make check` verde cuando aplique; `make check-full` si toca base de datos.
 - [ ] Pruebas cubren caso feliz y errores relevantes.
 - [ ] Migración incluida y reversible si cambia esquema.
 - [ ] Docs/ADR/roadmap actualizados.
