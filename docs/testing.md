@@ -61,7 +61,9 @@ Si cambias `TEST_ENV_ID` a propósito, ejecuta `make test-db-reset CONFIRM=moni-
 - **Integración:** usa los fixtures `session` o `client`. Cada prueba corre en una transacción que se revierte al terminar, aunque el código haga `commit()`. No uses `drop_all()`.
 - **Migraciones:** usa `temporary_engine`, que entrega una base recién creada, y pasa la conexión a Alembic con `config.attributes["connection"]`.
 
-`moni_test` aún no tiene tablas, así que el aislamiento sobre tablas reales y el ciclo completo de migraciones están pendientes (issue #6 y siguientes).
+`migrated_connection` entrega una base temporal con todas las migraciones aplicadas.
+
+`moni_test` aún no tiene tablas, así que el aislamiento sobre tablas reales está pendiente.
 
 ## Bases temporales huérfanas
 
