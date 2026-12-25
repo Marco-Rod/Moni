@@ -30,6 +30,8 @@ Estado: propuesta de secuencia; no es compromiso de fechas ni autorización de i
 
 ## Etapa 2 — Pagos y consistencia
 
+**Primera parte aprobada:** abonos y deudas liquidadas ([MVP-02](../specs/debt-mvp-02-payments.md)). Lo demás sigue sin alcance aprobado.
+
 - Pagos completos, parciales, variables y anticipados.
 - Cuenta de origen opcional y efectivo sin cuenta.
 - Pagos individuales o agrupados.
